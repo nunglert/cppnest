@@ -1,0 +1,484 @@
+#include <iostream>
+#include <vector>
+#include <cmath>
+#include <random>
+#include <algorithm>
+#include <memory>
+#include <fstream>
+#include <Eigen/Dense>
+#include <Eigen/Core>
+#include <functional>
+#include <optional>
+
+
+using namespace std;
+using namespace Eigen;
+
+// Morse potential function
+double morse(double r, double d = 1.0, double r_e = 1.0, double a = 1.0) {
+    return d * (exp(-2 * a * (r - r_e)) - 2 * exp(-a * (r - r_e)));
+}
+
+// Morse potential with conditions
+VectorXd morse_potential(const VectorXd& r, double d = 1.0, double r_e = 1.0, double a = 1.0) {
+    VectorXd result(r.size());
+    for (int i = 0; i < r.size(); ++i) {
+        if (false) {  // r < 0.2 condition is removed
+            result[i] = 10.0;
+        } else {
+            result[i] = morse(r[i], d, r_e, a);
+        }
+    }
+    return result;
+}
+
+// Dip function
+double dip_function(double r, double center, double a, double sigma) {
+    return -a * exp(-0.5 * pow(r - center, 2) / pow(sigma, 2));
+}
+
+// Repulsive Gaussian potential function
+double repulsive_gauss(double r, double sigma = 1.0, double height = 1.0) {
+    return height * exp(-sigma * pow(r, 2));
+}
+
+MatrixXd gen_supercell(const VectorXd& positions, double latt_param, int sc_dim) {
+    VectorXd sc_positions(sc_dim * positions.size());
+    for (int i = 0; i < sc_dim; ++i) {
+        for (int j = 0; j < positions.size(); ++j) {
+            sc_positions(i * positions.size() + j) = positions(j) + i * latt_param;
+        }
+    }
+    return sc_positions;
+}
+
+
+VectorXd center_at_atoms(
+    const VectorXd& positions, double latt_param, double cutoff = 10, int sc_dim = 10
+) {
+
+    auto sc_positions = gen_supercell(positions, latt_param, sc_dim);
+    double sc_latt_param = sc_dim * latt_param;
+    vector<double> distances;
+    for (int i = 0; i < positions.size(); ++i) {
+        for (int j = 0; j < sc_positions.size(); ++j) {
+            if (i != j) {
+                auto dist = positions(i) - sc_positions(j);
+                auto flip = round(dist / sc_latt_param) * sc_latt_param;
+                dist -= flip; 
+                if (abs(dist) < cutoff) {
+                    distances.push_back(dist);
+                }
+            }
+        }
+    }
+    return VectorXd::Map(distances.data(), distances.size());
+}
+
+
+double potential_energy(
+    const VectorXd& x, 
+    double latt_param, 
+    function<VectorXd(const VectorXd&)> energy_fn, 
+    double pressure = 0, 
+    double cutoff = 5, 
+    int sc_dim = 10
+) {
+    VectorXd interaction_dists = center_at_atoms(x, latt_param, cutoff, sc_dim);
+    VectorXd abs_dists = interaction_dists.cwiseAbs();
+    double energy_sum = energy_fn(abs_dists).sum();
+    return energy_sum + pressure * latt_param;
+}
+
+
+class Walker {
+public:
+    VectorXd positions;
+    double latt_param;
+    double energy;
+
+    Walker(const VectorXd& pos, double latt, double en)
+        : positions(pos), latt_param(latt), energy(en) {}
+
+    // Copy constructor
+    Walker(const Walker& other)
+        : positions(other.positions), latt_param(other.latt_param), energy(other.energy) {}
+};
+
+
+class NestedSampling {
+public:
+    NestedSampling(
+        // function<VectorXd(const VectorXd&)> energy_fn, 
+        optional<int> _n_iterations = 1000,
+        optional<int> _handle_stepsize_every = 100,
+        double pressure = 5,
+        int n_walkers = 50,
+        int n_walklength = 100,
+        double latt_max = 20,
+        double latt_min = 0.1,
+        double cutoff = 10,
+        int sc_dim = 10,
+        double stepsize_atom = 1,
+        double stepsize_vol = 1,
+        double vol_prob = 0.3,
+        int save_walkers_every = 50,
+        double energy_convergence = 1.e-6
+    ) : 
+    pressure{pressure}, 
+    n_walkers{n_walkers}, 
+    n_walklength{n_walklength}, 
+    latt_max{latt_max}, 
+    latt_min{latt_min}, 
+    cutoff{cutoff}, 
+    sc_dim{sc_dim},
+    stepsize_atom{stepsize_atom}, 
+    stepsize_vol{stepsize_vol}, 
+    vol_prob{vol_prob}, 
+    save_walkers_every{save_walkers_every}, 
+    energy_convergence{energy_convergence}, 
+    gen(rd()), 
+    randfloat(0.0, 1.0), 
+    randint(0, n_walkers - 1) {
+        // Initialize other member variables and perform setup
+        // random_device rd;
+        // mt19937 gen(rd());
+        // uniform_real_distribution<> randfloat(0.0, 1.0);
+        // uniform_int_distribution<> randint(0, n_walkers); 
+
+        i_iter = 0;
+        all_vol_tried = 0;
+        all_atom_tried = 0;
+        all_vol_acc = 0;
+        all_atom_acc = 0;
+        shape_rej = 0;
+
+        // cout << "RUNNING DEFAULT CONSTRUCTOR";
+
+        if (_handle_stepsize_every.has_value()) {
+            this->handle_stepsize_every = _handle_stepsize_every.value();
+        } else {
+            this->handle_stepsize_every = n_walkers;
+        }
+
+        if (_n_iterations.has_value()) {
+            this->n_iterations = _n_iterations.value();
+        } else {
+            this->n_iterations = 100000;
+        }
+        
+    }
+    
+    // NestedSampling() = delete;
+
+private:
+    // function<VectorXd(const VectorXd&)> energy_fn;
+    int n_iterations;
+    double pressure;
+    int n_walkers;
+    int n_walklength;
+    double latt_max;
+    double latt_min;
+    double cutoff;
+    int sc_dim;
+    double stepsize_atom;
+    double stepsize_vol;
+    double vol_prob;
+    int i_iter;
+    int all_vol_tried;
+    int all_atom_tried;
+    int all_vol_acc;
+    int all_atom_acc;
+    int shape_rej;
+    int handle_stepsize_every;
+    int save_walkers_every;
+    double energy_convergence;
+    random_device rd;
+    mt19937 gen;
+    uniform_real_distribution<> randfloat;
+    uniform_int_distribution<> randint;
+
+    vector<Walker> walkers;
+    vector<Walker> samples;
+    vector<vector<Walker>> walker_saves;
+    vector<double> walker_energies;
+    vector<double> sample_energies;
+    // Other member variables
+
+public:
+
+    VectorXd pair_potential(
+        const VectorXd& r, double d = 1.0, double r_e = 1.0, double a = 1.0
+    ) {
+        VectorXd result(r.size());
+        for (int i = 0; i < r.size(); ++i) {
+            if (false) {  // r < 0.2 condition is removed
+                result[i] = 10.0;
+            } else {
+                result[i] = morse(r[i], d, r_e, a);
+            }
+        }
+        return result;
+    }
+
+    double potential_energy(
+        const VectorXd& positions, 
+        double latt_param
+    ) {
+        VectorXd interaction_dists = center_at_atoms(positions, latt_param, cutoff, sc_dim);
+        VectorXd abs_dists = interaction_dists.cwiseAbs();
+        double energy_sum = pair_potential(abs_dists).sum();
+        return energy_sum + pressure * latt_param;
+    }
+
+    tuple<bool, Walker, bool> volume_step(
+        Walker &walker,
+        double stepsize,
+        double emax
+    ) {
+        Walker new_walker = walker;
+
+        double scaling = 1 + randfloat(gen) * stepsize;
+        double new_latt_param = new_walker.latt_param * scaling;
+        if (new_latt_param < latt_min || new_latt_param > latt_max) {
+            return {false, new_walker, true};
+        }
+        VectorXd new_pos = new_walker.positions * scaling;
+        double energy = potential_energy(new_pos, new_latt_param);
+
+        bool acc = energy < emax;
+        if (acc) {
+            new_walker.positions = new_pos;
+            new_walker.latt_param = new_latt_param;
+            new_walker.energy = energy;
+        }
+
+        return {acc, new_walker, false};
+    }
+
+
+    tuple<bool, Walker, bool> atom_step(
+        Walker &walker,
+        double stepsize,
+        double emax
+        // function<double(const VectorXd&, double)> energy_fn
+    ) {
+        Walker new_walker = walker;
+        VectorXd shift = VectorXd::NullaryExpr(
+            walker.positions.size(), 
+            [&](int) { return randfloat(gen) * stepsize; }
+        );
+        VectorXd new_pos = walker.positions + shift;
+        double energy = potential_energy(new_pos, walker.latt_param);
+
+        bool acc = energy < emax;
+        if (acc) {
+            // new_walker.positions = new_pos.array().fmod(new_walker.latt_param);
+            auto K = new_walker.latt_param;
+            new_walker.positions = new_pos.unaryExpr([K](double v) { return fmod(v, K); });
+            new_walker.energy = energy;
+        }
+
+        return {acc, new_walker, false};
+    }
+    
+    double stepsize_handler(
+        vector<Walker>& walkers,
+        function<tuple<bool, Walker, bool>(Walker&, double, double)> step_fn,
+        // function<tuple<bool, Walker, bool>(Walker&, double, double)> step_fn,
+        double emax,
+        double stepsize,
+        int n_configs = 50,
+        double mod_factor = 1.5,
+        pair<double, double> target_range = {0.5, 0.8},
+        double stepsize_max = 10,
+        double stepsize_min = 1.e-12
+    ) {
+        vector<int> walk_inds(n_configs);
+        generate(
+            walk_inds.begin(), 
+            walk_inds.end(), 
+            [&]() { return randint(gen); }
+        );
+
+        int n_step = 0;
+        while (true) {
+            int acc = 0;
+            for (int w_ind : walk_inds) {
+                auto [a, x_, x__] = step_fn(walkers[w_ind], stepsize, emax);
+                if (a) acc += 1;
+            }
+
+            double rate = static_cast<double>(acc) / n_configs;
+            if (rate < target_range.first) {
+                stepsize /= mod_factor;
+            } else if (rate > target_range.second) {
+                stepsize *= mod_factor;
+            } else {
+                break;
+            }
+
+            if (stepsize > stepsize_max || stepsize < stepsize_min) {
+                break;
+            }
+
+            n_step += 1;
+
+            if (n_step > 100) {
+                cout << "WARNING: Stepsize handler failed after " << n_step << " cycles" << endl;
+                cout << "stepsize=" << stepsize << ", step_fn=" << &step_fn << endl;
+                break;
+            }
+        }
+
+        return stepsize;
+    }
+
+    void ns_iteration() {
+        if (i_iter % save_walkers_every == 0) {
+            walker_saves.push_back(walkers);
+        }
+
+        int cull_ind = distance(walker_energies.begin(), max_element(walker_energies.begin(), walker_energies.end()));
+        auto emax = walker_energies[cull_ind];
+        samples.push_back(walkers[cull_ind]);
+        sample_energies.push_back(walker_energies[cull_ind]);
+
+        vector<int> indices(n_walkers);
+        iota(indices.begin(), indices.end(), 0);
+        indices.erase(indices.begin() + 8);
+        uniform_int_distribution<> dis(0, indices.size() - 1);
+        int clone_ind = indices[dis(gen)];
+        Walker walker_to_walk = walkers[clone_ind];
+
+        if (i_iter % handle_stepsize_every == 0) {
+            stepsize_atom = stepsize_handler(
+                walkers, 
+                bind(&NestedSampling::atom_step, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
+                // &NestedSampling::atom_step,
+                emax, 
+                stepsize_atom
+            );
+            stepsize_vol = stepsize_handler(
+                walkers, 
+                bind(&NestedSampling::volume_step, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
+                // &NestedSampling::volume_step,
+                emax, 
+                stepsize_vol
+            );
+        }
+
+        for (int i_walk_step = 0; i_walk_step < n_walklength; ++i_walk_step) {
+            uniform_real_distribution<> dis(0.0, 1.0);
+            double rand_val = dis(gen);
+
+            if (rand_val < 0.3) {
+                auto [acc, new_walker, shape_crit] = volume_step(walker_to_walk, emax, stepsize_vol);
+                all_vol_tried += 1;
+                all_vol_acc += acc;
+                shape_rej += shape_crit;
+                walker_to_walk = new_walker;
+            } else {
+                auto [acc, new_walker, _] = atom_step(walker_to_walk, emax, stepsize_atom);
+                all_atom_tried += 1;
+                all_atom_acc += acc;
+                walker_to_walk = new_walker;
+            }
+        }
+
+        walker_energies[cull_ind] = walker_to_walk.energy;
+        walkers[cull_ind] = walker_to_walk;
+    }
+
+    void initialize_walkers() {
+        // Generate random lattice parameters
+        VectorXd walker_latt(n_walkers);
+        for (int i = 0; i < n_walkers; ++i) {
+            walker_latt(i) = latt_min + randfloat(gen) * (latt_max - latt_min);
+        }
+
+        // Generate random positions
+        MatrixXd walker_pos(n_walkers, 2);
+        for (int i = 0; i < n_walkers; ++i) {
+            for (int j = 0; j < 2; ++j) {
+                walker_pos(i, j) = randfloat(gen) * walker_latt(i);
+            }
+        }
+
+        // Initialize walkers
+        walkers.clear();
+        for (int i = 0; i < n_walkers; ++i) {
+            walkers.emplace_back(walker_pos.row(i), walker_latt(i), numeric_limits<double>::infinity());
+        }
+
+        // Calculate energies
+        walker_energies.clear();
+        for (auto& w : walkers) {
+            w.energy = potential_energy(w.positions, w.latt_param);
+            walker_energies.push_back(w.energy);
+        }
+    }
+
+    bool checkConvergence() {
+        if (sample_energies.size() < 101) {
+            std::cerr << "Not enough samples to check convergence." << std::endl;
+            return false;
+        }
+        
+        // Take the last 100 elements
+        auto start = sample_energies.end() - 100;
+        auto end = sample_energies.end();
+
+        // Calculate the mean of the last 100 elements
+        double sum = std::accumulate(start, end, 0.0);
+        double mean = sum / 100.0;
+
+        // Check convergence
+        return std::abs(sample_energies[-1] - mean) < energy_convergence;
+    }
+
+    void run() {
+        for (int i; i < n_iterations; ++i) {
+            ns_iteration();
+            i_iter += 1;
+
+            // if (i > 1000) {
+            //     if (checkConvergence()) {
+            //         break;
+            //     }
+            // }
+        }
+
+    }
+
+};
+
+
+class Test {
+public:
+    Test(
+        int a = 1,
+        double b = 2,
+        optional<double> c = 2
+    ) : a(a), b(b) {
+        if (c.has_value()) {
+            this->c = c.value();
+        } else {
+            this->c = 1000;
+        }
+    }
+
+
+private:
+    int a;
+    double b;
+    double c;
+
+public:
+
+    void print() {
+        cout << a << endl;
+        cout << b << endl;
+        cout << c << endl;
+    }
+};
