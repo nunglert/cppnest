@@ -19,6 +19,11 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(NestedSampling.testA NestedSampling)
     add_test(NAME NestedSampling.testA COMMAND NestedSampling.testA)
     target_link_libraries(NestedSampling.testA ${PYTHON_LIBRARIES})
+    
+    add_executable(test_ReplicaExchange test_ReplicaExchange.cpp)
+    target_link_libraries(test_ReplicaExchange ReplicaExchange)
+    add_test(NAME test_ReplicaExchange COMMAND test_ReplicaExchange)
+    target_link_libraries(test_ReplicaExchange ${PYTHON_LIBRARIES})
 
     # add_executable(testB Vector.testB.cpp)
     # target_link_libraries(testB Vector)
