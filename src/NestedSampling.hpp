@@ -9,6 +9,7 @@
 #include <Eigen/Core>
 #include <functional>
 #include <optional>
+#include <iomanip>
 
 
 using namespace std;
@@ -110,8 +111,9 @@ class NestedSampling {
 public:
     NestedSampling(
         // function<VectorXd(const VectorXd&)> energy_fn, 
-        optional<int> _n_iterations = 1000,
-        optional<int> _handle_stepsize_every = 100,
+        optional<int> n_iterations = 1000,
+        optional<int> handle_stepsize_every = 100,
+        optional<int> monitor_acceptance_every = 100,
         double pressure = 5,
         int n_walkers = 50,
         int n_walklength = 100,
@@ -123,7 +125,8 @@ public:
         double stepsize_vol = 1,
         double vol_prob = 0.3,
         int save_walkers_every = 50,
-        double energy_convergence = 1.e-6
+        double energy_convergence = 1.e-6,
+        string outfile_name = "ns.energies"
     ) : 
     pressure{pressure}, 
     n_walkers{n_walkers}, 
@@ -137,15 +140,10 @@ public:
     vol_prob{vol_prob}, 
     save_walkers_every{save_walkers_every}, 
     energy_convergence{energy_convergence}, 
+    outfile(outfile_name),
     gen(rd()), 
     randfloat(0.0, 1.0), 
     randint(0, n_walkers - 1) {
-        // Initialize other member variables and perform setup
-        // random_device rd;
-        // mt19937 gen(rd());
-        // uniform_real_distribution<> randfloat(0.0, 1.0);
-        // uniform_int_distribution<> randint(0, n_walkers); 
-
         i_iter = 0;
         all_vol_tried = 0;
         all_atom_tried = 0;
@@ -155,17 +153,26 @@ public:
 
         // cout << "RUNNING DEFAULT CONSTRUCTOR";
 
-        if (_handle_stepsize_every.has_value()) {
-            this->handle_stepsize_every = _handle_stepsize_every.value();
+        if (handle_stepsize_every.has_value()) {
+            this->handle_stepsize_every = handle_stepsize_every.value();
         } else {
             this->handle_stepsize_every = n_walkers;
         }
 
-        if (_n_iterations.has_value()) {
-            this->n_iterations = _n_iterations.value();
+        if (n_iterations.has_value()) {
+            this->n_iterations = n_iterations.value();
         } else {
             this->n_iterations = 100000;
         }
+
+        if (monitor_acceptance_every.has_value()) {
+            this->monitor_acceptance_every = monitor_acceptance_every.value();
+        } else {
+            this->monitor_acceptance_every = 100000;
+        }
+
+        // ofstream outfile(outfile_name);
+        outfile << "iter, energy, lattice parameter, distance" << endl;
         
     }
     
@@ -191,8 +198,10 @@ private:
     int all_atom_acc;
     int shape_rej;
     int handle_stepsize_every;
+    int monitor_acceptance_every;
     int save_walkers_every;
     double energy_convergence;
+    ofstream outfile;
     random_device rd;
     mt19937 gen;
     uniform_real_distribution<> randfloat;
@@ -300,9 +309,9 @@ public:
             walk_inds.end(), 
             [&]() { return randint(gen); }
         );
-
         int n_step = 0;
         while (true) {
+            double stepsize_save = stepsize;
             int acc = 0;
             for (int w_ind : walk_inds) {
                 auto [a, x_, x__] = step_fn(walkers[w_ind], stepsize, emax);
@@ -319,19 +328,35 @@ public:
             }
 
             if (stepsize > stepsize_max || stepsize < stepsize_min) {
-                break;
+                return stepsize_save;
             }
 
             n_step += 1;
 
-            if (n_step > 100) {
+            if (n_step > 50) {
                 cout << "WARNING: Stepsize handler failed after " << n_step << " cycles" << endl;
                 cout << "stepsize=" << stepsize << ", step_fn=" << &step_fn << endl;
-                break;
+                throw exception();
             }
         }
 
         return stepsize;
+    }
+
+    void print_acceptance() {
+        cout << "Vol acceptance:  " << static_cast<double>(all_vol_acc) / all_vol_tried << endl;
+        cout << "Atom acceptance: " << static_cast<double>(all_atom_acc) / all_atom_tried << endl;
+    }
+
+    tuple<vector<double>, vector<double>, vector<double>> get_samples() {
+        auto n_samples = samples.size();
+        vector<double> distances;
+        vector<double> latt_params;
+        for (long unsigned int i; i < n_samples; ++i) {
+            distances.push_back(abs(samples[i].positions[0] - samples[i].positions[1]));
+            latt_params.push_back(samples[i].latt_param);
+        }
+        return {sample_energies, distances, latt_params};
     }
 
     void ns_iteration() {
@@ -339,19 +364,23 @@ public:
             walker_saves.push_back(walkers);
         }
 
-        int cull_ind = distance(walker_energies.begin(), max_element(walker_energies.begin(), walker_energies.end()));
+        int cull_ind = distance(
+            walker_energies.begin(), 
+            max_element(walker_energies.begin(), walker_energies.end())
+        );
         auto emax = walker_energies[cull_ind];
         samples.push_back(walkers[cull_ind]);
-        sample_energies.push_back(walker_energies[cull_ind]);
+        sample_energies.push_back(emax);
 
         vector<int> indices(n_walkers);
         iota(indices.begin(), indices.end(), 0);
-        indices.erase(indices.begin() + 8);
+        indices.erase(indices.begin() + cull_ind);
         uniform_int_distribution<> dis(0, indices.size() - 1);
         int clone_ind = indices[dis(gen)];
         Walker walker_to_walk = walkers[clone_ind];
 
         if (i_iter % handle_stepsize_every == 0) {
+            cout << "... Adjusting stepsizes" << endl;
             stepsize_atom = stepsize_handler(
                 walkers, 
                 bind(&NestedSampling::atom_step, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
@@ -366,6 +395,8 @@ public:
                 emax, 
                 stepsize_vol
             );
+            cout << "Adjusted atom stepsize to: " << stepsize_atom << endl;
+            cout << "Adjusted vol stepsize to: " << stepsize_vol << endl;
         }
 
         for (int i_walk_step = 0; i_walk_step < n_walklength; ++i_walk_step) {
@@ -373,21 +404,30 @@ public:
             double rand_val = dis(gen);
 
             if (rand_val < 0.3) {
-                auto [acc, new_walker, shape_crit] = volume_step(walker_to_walk, emax, stepsize_vol);
+                auto [acc, new_walker, shape_crit] = volume_step(walker_to_walk, stepsize_vol, emax);
                 all_vol_tried += 1;
                 all_vol_acc += acc;
                 shape_rej += shape_crit;
                 walker_to_walk = new_walker;
             } else {
-                auto [acc, new_walker, _] = atom_step(walker_to_walk, emax, stepsize_atom);
+                auto [acc, new_walker, _] = atom_step(walker_to_walk, stepsize_atom, emax);
                 all_atom_tried += 1;
                 all_atom_acc += acc;
                 walker_to_walk = new_walker;
             }
         }
 
+        if (i_iter % monitor_acceptance_every == 0) {
+            cout << "... Monitoring acceptance rates" << endl;
+            print_acceptance();
+        }
+
         walker_energies[cull_ind] = walker_to_walk.energy;
         walkers[cull_ind] = walker_to_walk;
+
+        auto a = samples[i_iter].latt_param;
+        auto d = abs(samples[i_iter].positions[1] - samples[i_iter].positions[0]);
+        outfile << setw(12) << setprecision(6) << fixed << i_iter << " " << emax << " " << a << " " << d << endl;
     }
 
     void initialize_walkers() {
@@ -448,6 +488,7 @@ public:
             //     }
             // }
         }
+        outfile.close();
 
     }
 

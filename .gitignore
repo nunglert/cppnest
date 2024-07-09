@@ -49,3 +49,5 @@ _deps
 *.exe
 *.out
 *.app
+
+dump

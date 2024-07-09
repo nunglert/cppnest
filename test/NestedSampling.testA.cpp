@@ -29,6 +29,7 @@ int main() {
   NestedSampling ns(
     10000,
     100,
+    100,
     5,
     50,
     100,
@@ -45,6 +46,16 @@ int main() {
   ns.initialize_walkers();
   ns.ns_iteration();
   ns.run();
+
+  // auto [energies, dists, latt_params] = ns.get_samples(); 
+
+  // vector<double> vec{0.,1.,2.};
+  // plt::plot(vec, vec);
+  // plt::xlabel("x");
+  // plt::ylabel("sin(x)");
+  // plt::title("Sine Wave");
+  // plt::show();
+
 
   // random_device rd;
   // mt19937 gen(rd());
