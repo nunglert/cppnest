@@ -75,7 +75,6 @@ void run_simulation(
 
         {
             std::unique_lock<std::mutex> lock(mtx);
-            // partial_sums[simulation.get_id()] = simulation.get_partial_sum();
             completed_iterations++;
             // cv.notify_all();
             if (completed_iterations % total_simulations == 0) {
@@ -91,8 +90,8 @@ void run_simulation(
             //     completed_iterations % total_simulations == 0 
             //     && completed_main_iterations == i
             // ) {
-            if (completed_main_iterations == i) {
                 // Notify main thread to proceed to the next iteration
+            if (completed_main_iterations == i) {
                 completed_main_iterations++;
                 cv_main.notify_all();
             }
