@@ -178,6 +178,79 @@ public:
     
     // NestedSampling() = delete;
 
+    // Custom copy constructor
+    // NestedSampling(const NestedSampling& other) :
+    //     pressure{other.pressure}, 
+    //     n_walkers{other.n_walkers}, 
+    //     n_walklength{other.n_walklength}, 
+    //     latt_max{other.latt_max}, 
+    //     latt_min{other.latt_min}, 
+    //     cutoff{other.cutoff}, 
+    //     sc_dim{other.sc_dim},
+    //     stepsize_atom{other.stepsize_atom}, 
+    //     stepsize_vol{other.stepsize_vol}, 
+    //     vol_prob{other.vol_prob}, 
+    //     save_walkers_every{other.save_walkers_every}, 
+    //     energy_convergence{other.energy_convergence},
+    //     gen(other.gen), 
+    //     randfloat(0.0, 1.0), 
+    //     randint(0, other.n_walkers - 1),
+    //     walkers(other.walkers),
+    //     samples(other.samples),
+    //     walker_saves(other.walker_saves),
+    //     walker_energies(other.walker_energies),
+    //     sample_energies(other.sample_energies)
+    // {
+    //     i_iter = other.i_iter;
+    //     all_vol_tried = other.all_vol_tried;
+    //     all_atom_tried = other.all_atom_tried;
+    //     all_vol_acc = other.all_vol_acc;
+    //     all_atom_acc = other.all_atom_acc;
+    //     shape_rej = other.shape_rej;
+    //     handle_stepsize_every = other.handle_stepsize_every;
+    //     monitor_acceptance_every = other.monitor_acceptance_every;
+
+    //     // Reopen the output file
+    //     outfile.open(other.outfile.is_open() ? other.outfile_name : "ns.energies");
+    // }
+
+    // Custom move constructor
+    NestedSampling(NestedSampling&& other) noexcept :
+        pressure{other.pressure}, 
+        n_walkers{other.n_walkers}, 
+        n_walklength{other.n_walklength}, 
+        latt_max{other.latt_max}, 
+        latt_min{other.latt_min}, 
+        cutoff{other.cutoff}, 
+        sc_dim{other.sc_dim},
+        stepsize_atom{other.stepsize_atom}, 
+        stepsize_vol{other.stepsize_vol}, 
+        vol_prob{other.vol_prob}, 
+        save_walkers_every{other.save_walkers_every}, 
+        energy_convergence{other.energy_convergence},
+        gen(other.gen), 
+        randfloat(std::move(other.randfloat)), 
+        randint(std::move(other.randint)),
+        walkers(std::move(other.walkers)),
+        samples(std::move(other.samples)),
+        walker_saves(std::move(other.walker_saves)),
+        walker_energies(std::move(other.walker_energies)),
+        sample_energies(std::move(other.sample_energies))
+    {
+        i_iter = other.i_iter;
+        all_vol_tried = other.all_vol_tried;
+        all_atom_tried = other.all_atom_tried;
+        all_vol_acc = other.all_vol_acc;
+        all_atom_acc = other.all_atom_acc;
+        shape_rej = other.shape_rej;
+        handle_stepsize_every = other.handle_stepsize_every;
+        monitor_acceptance_every = other.monitor_acceptance_every;
+
+        // Move the file stream
+        outfile = std::move(other.outfile);
+        other.outfile.close();
+    }
+
 private:
     // function<VectorXd(const VectorXd&)> energy_fn;
     int n_iterations;
@@ -428,6 +501,8 @@ public:
         auto a = samples[i_iter].latt_param;
         auto d = abs(samples[i_iter].positions[1] - samples[i_iter].positions[0]);
         outfile << setw(12) << setprecision(6) << fixed << i_iter << " " << emax << " " << a << " " << d << endl;
+
+        i_iter += 1;
     }
 
     void initialize_walkers() {
@@ -480,7 +555,6 @@ public:
     void run() {
         for (int i; i < n_iterations; ++i) {
             ns_iteration();
-            i_iter += 1;
 
             // if (i > 1000) {
             //     if (checkConvergence()) {

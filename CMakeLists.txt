@@ -52,6 +52,12 @@ cmake_minimum_required(VERSION 3.12)
     enable_testing()
 
 # including targets
+    add_compile_options(
+        $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
+        $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
+        $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
+    )
+
     include_directories(${CMAKE_SOURCE_DIR}/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/matplotlib-cpp)
 
@@ -59,7 +65,9 @@ cmake_minimum_required(VERSION 3.12)
     include_directories(${PYTHON_INCLUDE_DIRS})
     execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
     include_directories(${NUMPY_INCLUDE_DIR})
-    
+
+    # find_package(fmt REQUIRED)
+
     add_subdirectory(src)
     add_subdirectory(experiments)
     add_subdirectory(test)

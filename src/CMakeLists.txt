@@ -7,6 +7,9 @@ cmake_minimum_required(VERSION 3.12)
     
     add_library(ReplicaExchange INTERFACE)
     target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    
+    add_library(ParallelizationExample INTERFACE)
+    target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
     # add_library(NestedSampling SHARED)
     # target_sources(NestedSampling PRIVATE NestedSampling.hpp)

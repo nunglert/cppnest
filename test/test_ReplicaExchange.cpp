@@ -10,6 +10,8 @@
 #include <mutex>
 #include <condition_variable>
 #include <numeric>
+#include <sstream>
+// #include <format> only available since c++20
 // #include "NestedSampling.hpp"
 #include "ReplicaExchange.hpp"
 #include <Eigen/Dense>
@@ -24,24 +26,53 @@ int main() {
         n_cores = 2; // Fallback to 2 if hardware_concurrency() returns 0
     }
 
-    const int num_simulations = n_cores; // Use one simulation per core
-    const int num_iterations = 10;
+    const int num_simulations = 6; // Use one simulation per core
+    const int num_iterations = 10000;
 
-    std::vector<Simulation> simulations;
+
+    std::vector<NestedSampling> simulations;
     for (int i = 0; i < num_simulations; ++i) {
-        simulations.emplace_back(i);
+      std::ostringstream oss;
+      oss << "run_" << i << ".energies";
+      std::string filename = oss.str();
+      simulations.emplace_back(
+        10000,
+        100,
+        100,
+        i,
+        50,
+        100,
+        20,
+        0.1,
+        10,
+        10,
+        1,
+        1,
+        0.3,
+        50,
+        1.e-6,
+        filename
+      );
     }
 
     std::mutex mtx;
     std::condition_variable cv, cv_main;
     std::atomic<int> completed_iterations = 0;
     std::atomic<int> completed_main_iterations = 0;
-    std::vector<double> partial_sums(num_simulations, 0.0);
-    double total_sum = 0.0;
 
     std::vector<std::thread> threads;
     for (int i = 0; i < num_simulations; ++i) {
-        threads.emplace_back(run_simulation, std::ref(simulations[i]), num_iterations, std::ref(mtx), std::ref(cv), std::ref(cv_main), std::ref(completed_iterations), std::ref(completed_main_iterations), num_simulations, std::ref(partial_sums), std::ref(total_sum));
+        threads.emplace_back(
+          run_simulation, 
+          std::ref(simulations[i]), 
+          num_iterations, 
+          std::ref(mtx), 
+          std::ref(cv), 
+          std::ref(cv_main), 
+          std::ref(completed_iterations), 
+          std::ref(completed_main_iterations), 
+          num_simulations
+        );
     }
 
     for (int i = 0; i < num_iterations; ++i) {
@@ -53,7 +84,8 @@ int main() {
 
             if (completed_iterations % num_simulations == 0) {
                 // Exchange information between neighboring pairs
-                exchange_information(simulations, num_simulations);
+                cout << "insert exchange swaps here" << endl;
+                // exchange_information(simulations, num_simulations);
             }
         }
 

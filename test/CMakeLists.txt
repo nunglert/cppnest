@@ -24,6 +24,11 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(test_ReplicaExchange ReplicaExchange)
     add_test(NAME test_ReplicaExchange COMMAND test_ReplicaExchange)
     target_link_libraries(test_ReplicaExchange ${PYTHON_LIBRARIES})
+    
+    # add_executable(test_ParallelizationExample test_ParallelizationExample.cpp)
+    # target_link_libraries(test_ParallelizationExample ParallelizationExample)
+    # add_test(NAME test_ParallelizationExample COMMAND test_ParallelizationExample)
+    # target_link_libraries(test_ParallelizationExample ${PYTHON_LIBRARIES})
 
     # add_executable(testB Vector.testB.cpp)
     # target_link_libraries(testB Vector)
