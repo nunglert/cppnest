@@ -55,11 +55,11 @@ cmake_minimum_required(VERSION 3.12)
     enable_testing()
 
 # including targets
-    add_compile_options(
-        $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
-        $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
-        $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
-    )
+    # add_compile_options(
+    #     $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
+    #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
+    #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
+    # )
 
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)

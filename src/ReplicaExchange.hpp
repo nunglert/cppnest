@@ -178,6 +178,7 @@ protected:
     std::atomic<int> completed_main_iterations;
     std::vector<std::thread> threads;
     bool info_exchanged = false;
+    int i_iter = 0;
 
 public:
 
@@ -194,15 +195,21 @@ public:
     ) {
         simulation.initialize_walkers();
         for (int i = 0; i < num_iterations; ++i) {
-            // cv.notify_all();
-            // log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration");
+            {
+                std::unique_lock<std::mutex> lock(mtx);
+                cv.wait(
+                    lock, [&]() { return i == i_iter; }
+                );
+                log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration " + to_string(i));
+            }
+            
             simulation.ns_iteration();
-            // log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration");
 
             {
                 std::unique_lock<std::mutex> lock(mtx);
+                log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration " + to_string(i));
                 completed_iterations++;
-                // log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
+                log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
                 cv_main.notify_all();
                 cv.wait(
                     lock, [&]() { return completed_main_iterations == i + 1; }
@@ -223,16 +230,18 @@ public:
         }
 
         for (int i = 0; i < num_iterations; ++i) {
-            std::cout << "... Starting iteration " << i << std::endl;
             completed_iterations = 0;
+            std::cout << "... Starting iteration " << i << std::endl;
+
+            cv.notify_all();
             {
                 std::unique_lock<std::mutex> lock(mtx);
                 // Wait until all threads have completed their iteration
-                // log("Main thread waiting for iterations to finish");
+                log("Main thread waiting for iterations to finish");
                 cv_main.wait(
                     lock, [&]() { return completed_iterations == num_simulations; }
                 );
-                // log("Main thread got all iterations finished");
+                log("Main thread got all iterations finished");
                 completed_main_iterations++;
 
                 func();
@@ -240,6 +249,7 @@ public:
             }
 
             // // Notify all threads to proceed to the next iteration
+            i_iter += 1;
         }
         cv.notify_all();
 
