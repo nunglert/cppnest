@@ -6,9 +6,6 @@
 #include <random> // std::cout|endl
 #include <vector>
 #include <functional>
-#include <thread>
-#include <mutex>
-#include <condition_variable>
 #include <numeric>
 #include <sstream>
 // #include <format> only available since c++20
@@ -17,7 +14,7 @@
 #include "utils.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
-#include "../matplotlib-cpp/matplotlibcpp.h"
+#include "matplotlibcpp.h"
 
 namespace plt = matplotlibcpp;
 
@@ -95,23 +92,26 @@ int main() {
     // parallel_ns.run();
 
 
+    // pressures = {0, .1 , .2, .3, .4, .5,};
+    // pressures = {0, .01 , .02, .03, .04, .05,};
+    pressures = {0, 0., 0., 0., 0., 0.};
     ReplicaExchangeNestedSampling replica_exchange(
       5, // n_configs
-      5, // swap_every
+      1, // swap_every
       "exchange_matrix.data", // outfile_name
       pressures,  // pressure
-      100,  // n_iterations
+      10000,  // n_iterations
       100,  // handle_stepsize_every
       100,  // monitor_acceptance_every
       50,  // n_walkers
       100,  // n_walklength
-      20,  // latt_max
+      10,  // latt_max
       0.1,  // latt_min
       10,  // cutoff
       10,  // sc_dim
       1,  // stepsize_atom
       1,  // stepsize_vol
-      0.3,  // vol_prob
+      0.5,  // vol_prob
       50,  // save_walkers_every
       1.e-6  // energy_convergence
     );

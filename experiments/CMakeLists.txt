@@ -15,7 +15,7 @@ cmake_minimum_required(VERSION 3.12)
 # executables
 
     add_executable(exp exp.cpp)
-    target_link_libraries(exp Library)
+    target_link_libraries(exp Library Threads::Threads)
 
 # tests
 

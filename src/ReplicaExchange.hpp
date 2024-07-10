@@ -195,42 +195,19 @@ public:
         simulation.initialize_walkers();
         for (int i = 0; i < num_iterations; ++i) {
             // cv.notify_all();
-            log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration");
+            // log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration");
             simulation.ns_iteration();
-            log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration");
+            // log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration");
 
             {
                 std::unique_lock<std::mutex> lock(mtx);
                 completed_iterations++;
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
-                // cv.notify_all();
-                if (completed_iterations % num_simulations == 0) {
-                    cv.notify_all(); // Notify all threads only when all simulations have completed the iteration
-                } else {
-                    log("Simulation " + std::to_string(simulation.get_pressure()) + " waiting for all simulations to complete.");
-                    cv.wait(
-                        lock, [&]() { return completed_iterations % num_simulations == 0 || completed_main_iterations == i + 1; }
-                    );
-                }
+                // log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
+                cv_main.notify_all();
+                cv.wait(
+                    lock, [&]() { return completed_main_iterations == i + 1; }
+                );
 
-                // Notify main thread to proceed to the next iteration
-                if (completed_main_iterations == i) {
-                    completed_main_iterations++;
-                    log("Main thread proceeding to next iteration " + std::to_string(completed_main_iterations));
-                    cv_main.notify_all();
-                
-                }
-            }
-            {
-                
-                std::unique_lock<std::mutex> lock_sync(mtx_sync);
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " waiting for info_exchanged");
-                cv_sync.wait(lock_sync, [&]() { return info_exchanged; });
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " info_exchanged done");
-                // if (i == num_iterations - 1) {
-                //     info_exchanged = false; // Reset for the next iteration only at the last iteration
-                // }
-                info_exchanged = false; // Reset for the next iteration
             }
         }
     }
@@ -247,27 +224,24 @@ public:
 
         for (int i = 0; i < num_iterations; ++i) {
             std::cout << "... Starting iteration " << i << std::endl;
+            completed_iterations = 0;
             {
                 std::unique_lock<std::mutex> lock(mtx);
                 // Wait until all threads have completed their iteration
-                log("Main thread waiting for iterations to finish");
-                cv_main.wait(lock, [&]() { return completed_main_iterations == i + 1; });
-                log("Main thread got all iterations finished");
+                // log("Main thread waiting for iterations to finish");
+                cv_main.wait(
+                    lock, [&]() { return completed_iterations == num_simulations; }
+                );
+                // log("Main thread got all iterations finished");
+                completed_main_iterations++;
 
-                if (completed_iterations % num_simulations == 0) {
-                    // Exchange information between neighboring pairs
-                    cout << "insert exchange swaps here" << endl;
-                    func();
-                    info_exchanged = true;
-                    cv_sync.notify_all();
-                    cout << "finished exchange swaps here" << endl;
-                    // exchange_information(simulations, num_simulations);
-                }
+                func();
+                cv.notify_all(); // unlock threads to proceed with next iter
             }
 
-            // Notify all threads to proceed to the next iteration
-            cv.notify_all();
+            // // Notify all threads to proceed to the next iteration
         }
+        cv.notify_all();
 
         for (auto& t : threads) {
             t.join();
@@ -325,7 +299,7 @@ public:
                 for (auto swap_pair : phase) {
                     int total_acc = 0;
                     for (int i = 0; i < n_configs; ++i) {
-                        cout << "asdasd" << endl;
+                        // cout << "asdasd" << endl;
                         auto acc = swap_single_pair(
                             simulations[swap_pair[0]],
                             simulations[swap_pair[1]],

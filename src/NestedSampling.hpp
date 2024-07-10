@@ -320,11 +320,11 @@ public:
     ) {
         VectorXd result(r.size());
         for (int i = 0; i < r.size(); ++i) {
-            if (false) {  // r < 0.2 condition is removed
-                result[i] = 10.0;
-            } else {
-                result[i] = morse(r[i], d, r_e, a);
-            }
+            result[i] = (
+                repulsive_gauss(r[i], 5, 2) 
+                + dip_function(r[i], 5, .5, 0.5) 
+                + dip_function(r[i], 3, 1., 0.1) 
+            );
         }
         return result;
     }
@@ -582,7 +582,7 @@ public:
     }
 
     void run() {
-        for (int i; i < n_iterations; ++i) {
+        for (int i = 0; i < n_iterations; ++i) {
             ns_iteration();
 
             // if (i > 1000) {

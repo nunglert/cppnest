@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.12)
     
     add_library(ReplicaExchange INTERFACE)
     target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(ReplicaExchange INTERFACE Threads::Threads)
     
     add_library(ParallelizationExample INTERFACE)
     target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -25,9 +26,8 @@ cmake_minimum_required(VERSION 3.12)
     # target_sources(Widget PUBLIC ${SOURCEDIR}/Widget.hpp)
 
 # executables
-
-    # add_executable(exp exp.cpp)
-    # target_link_libraries(exp Library)
+    add_executable(run run.cpp)
+    target_link_libraries(run ReplicaExchange Threads::Threads)
 
 # tests
 

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.12)
 
 # define project metadata
 
-    project(E360251 LANGUAGES CXX
+    project(TOY_NESTED_SAMPLING LANGUAGES CXX
                     DESCRIPTION "experimens")
 
 # setting required language standard
@@ -41,11 +41,14 @@ cmake_minimum_required(VERSION 3.12)
     endif()
 
 # find math library and link to all targets as default
-
+    
     find_library(MATH_LIBRARY m)
     if(MATH_LIBRARY)
         link_libraries(${MATH_LIBRARY})
     endif()
+
+    set(THREADS_PREFER_PTHREAD_FLAG ON)
+    find_package(Threads REQUIRED)
 
 # enable CTest
 
@@ -58,8 +61,9 @@ cmake_minimum_required(VERSION 3.12)
         $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
     )
 
-    include_directories(${CMAKE_SOURCE_DIR}/eigen)
-    include_directories(${CMAKE_SOURCE_DIR}/matplotlib-cpp)
+    include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
+    include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
+    include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
 
     find_package(PythonLibs REQUIRED)
     include_directories(${PYTHON_INCLUDE_DIRS})
@@ -71,7 +75,6 @@ cmake_minimum_required(VERSION 3.12)
     add_subdirectory(src)
     add_subdirectory(experiments)
     add_subdirectory(test)
-    # add_subdirectory(/home/nico/code/AdvancedCpp/exercises/ex11/ex11/ ex11)    
 
 # build documentation (requires doxygen)
 
@@ -79,3 +82,7 @@ cmake_minimum_required(VERSION 3.12)
     if(BUILD_DOC)
         add_subdirectory(doxygen)
     endif()
+
+# Debug in Release mode
+
+    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")
