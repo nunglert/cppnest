@@ -176,7 +176,45 @@ public:
         
     }
     
-    // NestedSampling() = delete;
+    // Custom move constructor
+    NestedSampling(NestedSampling&& other) noexcept :
+        n_iterations{other.n_iterations},
+        pressure{other.pressure}, 
+        n_walkers{other.n_walkers}, 
+        n_walklength{other.n_walklength}, 
+        latt_max{other.latt_max}, 
+        latt_min{other.latt_min}, 
+        cutoff{other.cutoff}, 
+        sc_dim{other.sc_dim},
+        stepsize_atom{other.stepsize_atom}, 
+        stepsize_vol{other.stepsize_vol}, 
+        vol_prob{other.vol_prob}, 
+        handle_stepsize_every{other.handle_stepsize_every},
+        monitor_acceptance_every{other.monitor_acceptance_every},
+        save_walkers_every{other.save_walkers_every}, 
+        energy_convergence{other.energy_convergence},
+        gen(std::move(other.gen)), 
+        randfloat(std::move(other.randfloat)), 
+        randint(std::move(other.randint)),
+        walkers(std::move(other.walkers)),
+        samples(std::move(other.samples)),
+        walker_saves(std::move(other.walker_saves)),
+        walker_energies(std::move(other.walker_energies)),
+        sample_energies(std::move(other.sample_energies))
+    {
+        i_iter = other.i_iter;
+        all_vol_tried = other.all_vol_tried;
+        all_atom_tried = other.all_atom_tried;
+        all_vol_acc = other.all_vol_acc;
+        all_atom_acc = other.all_atom_acc;
+        shape_rej = other.shape_rej;
+        // handle_stepsize_every = other.handle_stepsize_every;
+        // monitor_acceptance_every = other.monitor_acceptance_every;
+
+        // Move the file stream
+        outfile = std::move(other.outfile);
+        other.outfile.close();
+    }
 
     // Custom copy constructor
     // NestedSampling(const NestedSampling& other) :
@@ -214,43 +252,6 @@ public:
     //     outfile.open(other.outfile.is_open() ? other.outfile_name : "ns.energies");
     // }
 
-    // Custom move constructor
-    NestedSampling(NestedSampling&& other) noexcept :
-        pressure{other.pressure}, 
-        n_walkers{other.n_walkers}, 
-        n_walklength{other.n_walklength}, 
-        latt_max{other.latt_max}, 
-        latt_min{other.latt_min}, 
-        cutoff{other.cutoff}, 
-        sc_dim{other.sc_dim},
-        stepsize_atom{other.stepsize_atom}, 
-        stepsize_vol{other.stepsize_vol}, 
-        vol_prob{other.vol_prob}, 
-        save_walkers_every{other.save_walkers_every}, 
-        energy_convergence{other.energy_convergence},
-        gen(other.gen), 
-        randfloat(std::move(other.randfloat)), 
-        randint(std::move(other.randint)),
-        walkers(std::move(other.walkers)),
-        samples(std::move(other.samples)),
-        walker_saves(std::move(other.walker_saves)),
-        walker_energies(std::move(other.walker_energies)),
-        sample_energies(std::move(other.sample_energies))
-    {
-        i_iter = other.i_iter;
-        all_vol_tried = other.all_vol_tried;
-        all_atom_tried = other.all_atom_tried;
-        all_vol_acc = other.all_vol_acc;
-        all_atom_acc = other.all_atom_acc;
-        shape_rej = other.shape_rej;
-        handle_stepsize_every = other.handle_stepsize_every;
-        monitor_acceptance_every = other.monitor_acceptance_every;
-
-        // Move the file stream
-        outfile = std::move(other.outfile);
-        other.outfile.close();
-    }
-
 private:
     // function<VectorXd(const VectorXd&)> energy_fn;
     int n_iterations;
@@ -274,6 +275,7 @@ private:
     int monitor_acceptance_every;
     int save_walkers_every;
     double energy_convergence;
+    double emax;
     ofstream outfile;
     random_device rd;
     mt19937 gen;
@@ -288,6 +290,30 @@ private:
     // Other member variables
 
 public:
+
+    int get_i_iter() {
+        return i_iter;
+    }
+
+    double get_n_walkers() {
+        return n_walkers;
+    }
+
+    double get_pressure() {
+        return pressure;
+    }
+
+    vector<Walker>& get_walkers() {
+        return walkers;
+    }
+
+    vector<double>& get_walker_energies() {
+        return walker_energies;
+    }
+
+    double get_emax() {
+        return emax;
+    }
 
     VectorXd pair_potential(
         const VectorXd& r, double d = 1.0, double r_e = 1.0, double a = 1.0
@@ -315,8 +341,7 @@ public:
 
     tuple<bool, Walker, bool> volume_step(
         Walker &walker,
-        double stepsize,
-        double emax
+        double stepsize
     ) {
         Walker new_walker = walker;
 
@@ -341,9 +366,7 @@ public:
 
     tuple<bool, Walker, bool> atom_step(
         Walker &walker,
-        double stepsize,
-        double emax
-        // function<double(const VectorXd&, double)> energy_fn
+        double stepsize
     ) {
         Walker new_walker = walker;
         VectorXd shift = VectorXd::NullaryExpr(
@@ -366,7 +389,7 @@ public:
     
     double stepsize_handler(
         vector<Walker>& walkers,
-        function<tuple<bool, Walker, bool>(Walker&, double, double)> step_fn,
+        function<tuple<bool, Walker, bool>(Walker&, double)> step_fn,
         // function<tuple<bool, Walker, bool>(Walker&, double, double)> step_fn,
         double emax,
         double stepsize,
@@ -387,7 +410,7 @@ public:
             double stepsize_save = stepsize;
             int acc = 0;
             for (int w_ind : walk_inds) {
-                auto [a, x_, x__] = step_fn(walkers[w_ind], stepsize, emax);
+                auto [a, x_, x__] = step_fn(walkers[w_ind], stepsize);
                 if (a) acc += 1;
             }
 
@@ -441,7 +464,7 @@ public:
             walker_energies.begin(), 
             max_element(walker_energies.begin(), walker_energies.end())
         );
-        auto emax = walker_energies[cull_ind];
+        emax = walker_energies[cull_ind];
         samples.push_back(walkers[cull_ind]);
         sample_energies.push_back(emax);
 
@@ -456,14 +479,14 @@ public:
             cout << "... Adjusting stepsizes" << endl;
             stepsize_atom = stepsize_handler(
                 walkers, 
-                bind(&NestedSampling::atom_step, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
+                bind(&NestedSampling::atom_step, this, std::placeholders::_1, std::placeholders::_2),
                 // &NestedSampling::atom_step,
                 emax, 
                 stepsize_atom
             );
             stepsize_vol = stepsize_handler(
                 walkers, 
-                bind(&NestedSampling::volume_step, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
+                bind(&NestedSampling::volume_step, this, std::placeholders::_1, std::placeholders::_2),
                 // &NestedSampling::volume_step,
                 emax, 
                 stepsize_vol
@@ -477,13 +500,13 @@ public:
             double rand_val = dis(gen);
 
             if (rand_val < 0.3) {
-                auto [acc, new_walker, shape_crit] = volume_step(walker_to_walk, stepsize_vol, emax);
+                auto [acc, new_walker, shape_crit] = volume_step(walker_to_walk, stepsize_vol);
                 all_vol_tried += 1;
                 all_vol_acc += acc;
                 shape_rej += shape_crit;
                 walker_to_walk = new_walker;
             } else {
-                auto [acc, new_walker, _] = atom_step(walker_to_walk, stepsize_atom, emax);
+                auto [acc, new_walker, _] = atom_step(walker_to_walk, stepsize_atom);
                 all_atom_tried += 1;
                 all_atom_acc += acc;
                 walker_to_walk = new_walker;
@@ -532,6 +555,12 @@ public:
             w.energy = potential_energy(w.positions, w.latt_param);
             walker_energies.push_back(w.energy);
         }
+
+        int cull_ind = distance(
+            walker_energies.begin(), 
+            max_element(walker_energies.begin(), walker_energies.end())
+        );
+        emax = walker_energies[cull_ind];
     }
 
     bool checkConvergence() {

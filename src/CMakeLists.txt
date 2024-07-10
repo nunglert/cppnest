@@ -11,6 +11,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(ParallelizationExample INTERFACE)
     target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
+    add_library(utils INTERFACE)
+    target_include_directories(utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
     # add_library(NestedSampling SHARED)
     # target_sources(NestedSampling PRIVATE NestedSampling.hpp)
     # target_sources(NestedSampling PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/NestedSampling.hpp)
