@@ -63,8 +63,10 @@ cmake_minimum_required(VERSION 3.12)
 
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
-    include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
+    include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib)
 
+    
+    find_package(PythonInterp)
     find_package(PythonLibs REQUIRED)
     include_directories(${PYTHON_INCLUDE_DIRS})
     execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
