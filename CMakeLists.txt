@@ -50,6 +50,15 @@ cmake_minimum_required(VERSION 3.12)
     set(THREADS_PREFER_PTHREAD_FLAG ON)
     find_package(Threads REQUIRED)
 
+    # set(HIGHFIVE_FIND_HDF5 On)
+    # find_package(HighFive REQUIRED)
+    
+    # set(CMAKE_PREFIX_PATH {CMAKE_CURRENT_SOURCE_DIR}/dump/hdf5-v1.14.0)
+    # find_package(HDF5 REQUIRED)
+    # add_library(HighFive INTERFACE)
+    # # target_link_libraries(HighFive)
+    # target_include_directories(HighFive INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/external/HighFive/include)
+
 # enable CTest
 
     enable_testing()
@@ -64,6 +73,7 @@ cmake_minimum_required(VERSION 3.12)
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
     include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib)
+    # include_directories(${CMAKE_SOURCE_DIR}/external/HighFive/include/highfive)
 
     
     find_package(PythonInterp)
@@ -72,7 +82,14 @@ cmake_minimum_required(VERSION 3.12)
     execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
     include_directories(${NUMPY_INCLUDE_DIR})
 
-    # find_package(fmt REQUIRED)
+
+    # You might want to turn off Boost support:
+    # if(NOT DEFINED HIGHFIVE_USE_BOOST)
+    #     set(HIGHFIVE_USE_BOOST Off)
+    # endif()
+    # # set(HIGHFIVE_FIND_HDF5 Off)
+    # add_subdirectory(external/HighFive)
+
 
     add_subdirectory(src)
     add_subdirectory(experiments)

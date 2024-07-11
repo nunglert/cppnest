@@ -43,6 +43,7 @@ int main() {
     50,
     1.e-6
   );
+  ns.compute_pes();
   ns.initialize_walkers();
   ns.ns_iteration();
   ns.run();

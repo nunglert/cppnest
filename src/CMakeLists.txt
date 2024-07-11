@@ -4,6 +4,10 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(NestedSampling INTERFACE)
     target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+    # target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} ${HDF5_INCLUDE_DIRS})  
+    # target_link_libraries(NestedSampling INTERFACE HighFive)
+    # target_link_libraries(NestedSampling INTERFACE HighFive ${HDF5_LIBRARIES})
+    # target_link_libraries(NestedSampling INTERFACE HDF5)
     
     add_library(ReplicaExchange INTERFACE)
     target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})

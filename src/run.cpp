@@ -104,6 +104,11 @@ int main(int argc, char* argv[]) {
         .default_value(1e-6)
         .scan<'g', double>();
 
+    program.add_argument("--grid_size")
+        .help("Grid size for PES map")
+        .default_value(500)
+        .scan<'i', int>();
+
     try {
         program.parse_args(argc, argv);
     } catch (const std::runtime_error& err) {
@@ -130,6 +135,7 @@ int main(int argc, char* argv[]) {
     double vol_prob = program.get<double>("--vol_prob");
     int save_walkers_every = program.get<int>("--save_walkers_every");
     double energy_convergence = program.get<double>("--energy_convergence");
+    int grid_size = program.get<int>("--grid_size");
 
     ReplicaExchangeNestedSampling replica_exchange(
         n_configs,
@@ -149,7 +155,8 @@ int main(int argc, char* argv[]) {
         stepsize_vol,
         vol_prob,
         save_walkers_every,
-        energy_convergence
+        energy_convergence,
+        grid_size
     );
 
     replica_exchange.run();

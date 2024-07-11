@@ -1,5 +1,6 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
+#include <fstream>
 #include <vector>
 
 using namespace std;
@@ -25,4 +26,28 @@ MatrixXd convert_matrix(vector<vector<T>> vec) {
         }
     }
     return mat_out;
+}
+
+void writeMatrixToCSV(
+    const Eigen::MatrixXd& matrix, 
+    const std::string& filename,
+    const std::string& header = ""
+) {
+    std::ofstream file(filename);
+    
+    if (file.is_open()) {
+        file << header << std::endl;
+        for (int i = 0; i < matrix.rows(); ++i) {
+            for (int j = 0; j < matrix.cols(); ++j) {
+                file << matrix(i, j);
+                if (j < matrix.cols() - 1) {
+                    file << ",";
+                }
+            }
+            file << "\n";
+        }
+        file.close();
+    } else {
+        std::cerr << "Unable to open file: " << filename << std::endl;
+    }
 }

@@ -10,7 +10,7 @@
 #include <functional>
 #include <optional>
 #include <iomanip>
-
+#include "utils.hpp"
 
 using namespace std;
 using namespace Eigen;
@@ -126,7 +126,9 @@ public:
         double vol_prob = 0.3,
         int save_walkers_every = 50,
         double energy_convergence = 1.e-6,
-        string outfile_name = "ns.energies"
+        optional<string> outfile_name = "ns.energies",
+        string outmatrix_end = ".csv",
+        int grid_size = 500
     ) : 
     pressure{pressure}, 
     n_walkers{n_walkers}, 
@@ -140,10 +142,13 @@ public:
     vol_prob{vol_prob}, 
     save_walkers_every{save_walkers_every}, 
     energy_convergence{energy_convergence}, 
-    outfile(outfile_name),
+    // outfile(outfile_name),
+    outmatrix_end(outmatrix_end),
+    grid_size(grid_size),
     gen(rd()), 
     randfloat(0.0, 1.0), 
-    randint(0, n_walkers - 1) {
+    randint(0, n_walkers - 1)
+    {
         i_iter = 0;
         all_vol_tried = 0;
         all_atom_tried = 0;
@@ -171,14 +176,19 @@ public:
             this->monitor_acceptance_every = 100000;
         }
 
-        // ofstream outfile(outfile_name);
+        if (outfile_name.has_value()) {
+            this->outfile_name = outfile_name.value();
+        } else {
+            this->outfile_name = "run_" + to_string(pressure) + ".energies";
+        }
+
+        outfile.open(this->outfile_name);
         outfile << "iter, energy, lattice parameter, distance" << endl;
         
     }
     
     // Custom move constructor
     NestedSampling(NestedSampling&& other) noexcept :
-        n_iterations{other.n_iterations},
         pressure{other.pressure}, 
         n_walkers{other.n_walkers}, 
         n_walklength{other.n_walklength}, 
@@ -189,13 +199,18 @@ public:
         stepsize_atom{other.stepsize_atom}, 
         stepsize_vol{other.stepsize_vol}, 
         vol_prob{other.vol_prob}, 
-        handle_stepsize_every{other.handle_stepsize_every},
-        monitor_acceptance_every{other.monitor_acceptance_every},
         save_walkers_every{other.save_walkers_every}, 
         energy_convergence{other.energy_convergence},
+        outmatrix_end(other.outmatrix_end),
+        grid_size(other.grid_size),
+
         gen(std::move(other.gen)), 
         randfloat(std::move(other.randfloat)), 
         randint(std::move(other.randint)),
+
+        n_iterations{other.n_iterations},
+        handle_stepsize_every{other.handle_stepsize_every},
+        monitor_acceptance_every{other.monitor_acceptance_every},
         walkers(std::move(other.walkers)),
         samples(std::move(other.samples)),
         walker_saves(std::move(other.walker_saves)),
@@ -252,9 +267,14 @@ public:
     //     outfile.open(other.outfile.is_open() ? other.outfile_name : "ns.energies");
     // }
 
+    ~NestedSampling() {
+        if (outfile.is_open()) {
+            outfile.close();
+        }
+    }
+
 private:
-    // function<VectorXd(const VectorXd&)> energy_fn;
-    int n_iterations;
+    // variables initialized in initializer list
     double pressure;
     int n_walkers;
     int n_walklength;
@@ -265,6 +285,16 @@ private:
     double stepsize_atom;
     double stepsize_vol;
     double vol_prob;
+    int save_walkers_every;
+    double energy_convergence;
+    string outmatrix_end;
+    int grid_size;
+    mt19937 gen;
+    uniform_real_distribution<> randfloat;
+    uniform_int_distribution<> randint;
+
+    // other variables
+    int n_iterations;
     int i_iter;
     int all_vol_tried;
     int all_atom_tried;
@@ -273,14 +303,11 @@ private:
     int shape_rej;
     int handle_stepsize_every;
     int monitor_acceptance_every;
-    int save_walkers_every;
-    double energy_convergence;
     double emax;
     ofstream outfile;
+    string outfile_name;
+
     random_device rd;
-    mt19937 gen;
-    uniform_real_distribution<> randfloat;
-    uniform_int_distribution<> randint;
 
     vector<Walker> walkers;
     vector<Walker> samples;
@@ -313,6 +340,30 @@ public:
 
     double get_emax() {
         return emax;
+    }
+
+    void compute_pes() {
+        Eigen::MatrixXd rr(grid_size, grid_size);
+        Eigen::MatrixXd ll(grid_size, grid_size);
+        Eigen::MatrixXd pes(grid_size, grid_size);
+        Eigen::VectorXd r = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
+        Eigen::VectorXd l = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
+
+        for (int i_r = 0; i_r < r.size(); ++i_r) {
+            for (int i_l = 0; i_l < l.size(); ++i_l) {
+                Eigen::Vector2d vec(2);
+                vec << 0, r(i_r);
+                pes(i_r, i_l) = potential_energy(vec, l(i_l));
+                rr(i_r, i_l) = r(i_r);
+                ll(i_r, i_l) = l(i_l);
+            }
+        }
+
+        string header = "lattice_param " + to_string(0) + " " + to_string(latt_max);
+        header += " distance " + to_string(0) + " " + to_string(latt_max);
+        writeMatrixToCSV(pes, "matrix_pes" + to_string(pressure) + ".csv", header);
+        writeMatrixToCSV(rr, "matrix_rr" + to_string(pressure) + ".csv", header);
+        writeMatrixToCSV(ll, "matrix_ll" + to_string(pressure) + ".csv", header);
     }
 
     VectorXd pair_potential(
@@ -456,9 +507,9 @@ public:
     }
 
     void ns_iteration() {
-        if (i_iter % save_walkers_every == 0) {
-            walker_saves.push_back(walkers);
-        }
+        // if (i_iter % save_walkers_every == 0) {
+        //     walker_saves.push_back(walkers);
+        // }
 
         int cull_ind = distance(
             walker_energies.begin(), 

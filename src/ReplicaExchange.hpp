@@ -129,7 +129,9 @@ public:
         double stepsize_vol = 1,
         double vol_prob = 0.3,
         int save_walkers_every = 50,
-        double energy_convergence = 1.e-6
+        double energy_convergence = 1.e-6,
+        int grid_size = 500,
+        string outmatrix_end = ".csv"
         // string outfile_name = "ns.energies"
     ) : 
         num_simulations(pressure.size()),
@@ -163,7 +165,9 @@ public:
                 vol_prob,
                 save_walkers_every,
                 energy_convergence,
-                filename
+                filename,
+                outmatrix_end,
+                grid_size
             );
         }
     }
@@ -193,6 +197,7 @@ public:
     void run_simulation(
         NestedSampling& simulation
     ) {
+        simulation.compute_pes();
         simulation.initialize_walkers();
         for (int i = 0; i < num_iterations; ++i) {
             {

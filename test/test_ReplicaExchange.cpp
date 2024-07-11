@@ -11,7 +11,6 @@
 // #include <format> only available since c++20
 // #include "NestedSampling.hpp"
 #include "ReplicaExchange.hpp"
-#include "utils.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
 // #include "matplotlibcpp.h"
