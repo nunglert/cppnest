@@ -8,7 +8,7 @@
 #include "NestedSampling.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
-#include "../matplotlib-cpp/matplotlibcpp.h"
+#include "matplotlibcpp.h"
 
 namespace plt = matplotlibcpp;
 

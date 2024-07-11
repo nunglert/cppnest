@@ -14,9 +14,9 @@
 #include "utils.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
-#include "matplotlibcpp.h"
+// #include "matplotlibcpp.h"
 
-namespace plt = matplotlibcpp;
+// namespace plt = matplotlibcpp;
 
 int main() {
 
