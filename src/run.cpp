@@ -1,5 +1,7 @@
 #include <argparse.hpp>
 #include <iostream>
+#include <filesystem>
+
 #include "ReplicaExchange.hpp"
 
 // Function to parse a comma-separated string into a vector of doubles
@@ -96,7 +98,7 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--save_walkers_every")
         .help("Save walkers every N iterations")
-        .default_value(50)
+        .default_value(500)
         .scan<'i', int>();
 
     program.add_argument("--energy_convergence")
@@ -108,6 +110,14 @@ int main(int argc, char* argv[]) {
         .help("Grid size for PES map")
         .default_value(500)
         .scan<'i', int>();
+
+    program.add_argument("--potential_params")
+        .help("Parameters for the pair potential")
+        .default_value(std::string("5.0,2.0,5.0,0.5,0.5,3.0,1.0,0.1"));
+
+    program.add_argument("--savepath")
+        .help("Path where output files are saved")
+        .default_value(filesystem::current_path().string());
 
     try {
         program.parse_args(argc, argv);
@@ -136,6 +146,8 @@ int main(int argc, char* argv[]) {
     int save_walkers_every = program.get<int>("--save_walkers_every");
     double energy_convergence = program.get<double>("--energy_convergence");
     int grid_size = program.get<int>("--grid_size");
+    std::vector<double> potential_params = parse_pressures(program.get<std::string>("--potential_params"));
+    std::filesystem::path savepath(program.get<std::string>("--savepath"));
 
     ReplicaExchangeNestedSampling replica_exchange(
         n_configs,
@@ -156,7 +168,9 @@ int main(int argc, char* argv[]) {
         vol_prob,
         save_walkers_every,
         energy_convergence,
-        grid_size
+        grid_size,
+        potential_params,
+        savepath
     );
 
     replica_exchange.run();

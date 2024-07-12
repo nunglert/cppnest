@@ -131,12 +131,14 @@ public:
         int save_walkers_every = 50,
         double energy_convergence = 1.e-6,
         int grid_size = 500,
+        vector<double> pair_potential_params = {5., 2., 5., .5, 0.5, 3., 1., 0.1},
+        std::filesystem::path savepath = filesystem::current_path(),
         string outmatrix_end = ".csv"
-        // string outfile_name = "ns.energies"
     ) : 
         num_simulations(pressure.size()),
         completed_iterations(0), 
-        completed_main_iterations(0)
+        completed_main_iterations(0),
+        savepath(savepath)
     {
         if (n_iterations.has_value()) {
             num_iterations = n_iterations.value();
@@ -148,7 +150,13 @@ public:
         for (int i = 0; i < num_simulations; ++i) {
             std::ostringstream oss;
             oss << "run_" << i << ".energies";
-            std::string filename = oss.str();
+            auto run_filename = oss.str();
+            oss.str("");
+            oss << "run_" << i << ".walkers";
+            auto run_walker_filename = oss.str();
+            oss.str("");
+            oss << i << outmatrix_end;
+            auto run_outmatrix_end = oss.str();
             simulations.emplace_back(
                 n_iterations,
                 handle_stepsize_every,
@@ -165,9 +173,12 @@ public:
                 vol_prob,
                 save_walkers_every,
                 energy_convergence,
-                filename,
-                outmatrix_end,
-                grid_size
+                run_filename,
+                run_walker_filename,
+                run_outmatrix_end,
+                grid_size,
+                pair_potential_params,
+                savepath
             );
         }
     }
@@ -183,6 +194,7 @@ protected:
     std::vector<std::thread> threads;
     bool info_exchanged = false;
     int i_iter = 0;
+    std::filesystem::path savepath;
 
 public:
 
@@ -274,16 +286,18 @@ public:
         string outfile_name = "exchange_matrix.data",
         Args&&... args
     ) : 
-    ParallelNestedSampling(std::forward<Args>(args)...),
-    exchange_matrix(num_iterations, num_simulations - 1),
-    gen(rd()),
-    randint(0, simulations[0].get_n_walkers() - 1),
-    swap_inds(n_configs * (num_simulations - 1) * 2),
-    outfile(outfile_name)
+    ParallelNestedSampling(
+        std::forward<Args>(args)...),
+        exchange_matrix(num_iterations, num_simulations - 1),
+        gen(rd()),
+        randint(0, simulations[0].get_n_walkers() - 1),
+        swap_inds(n_configs * (num_simulations - 1) * 2),
+        outfile(savepath / outfile_name)
     {
         this->n_configs = n_configs;
         this->swap_every = swap_every;
         phases = get_swap_phase_replica_indices(num_simulations);
+        // outfile.open(this->savepath / outfile_name);
     }
 
 private:

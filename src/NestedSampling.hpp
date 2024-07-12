@@ -10,6 +10,7 @@
 #include <functional>
 #include <optional>
 #include <iomanip>
+#include <filesystem>
 #include "utils.hpp"
 
 using namespace std;
@@ -126,9 +127,12 @@ public:
         double vol_prob = 0.3,
         int save_walkers_every = 50,
         double energy_convergence = 1.e-6,
-        optional<string> outfile_name = "ns.energies",
+        string outfile_name = "ns.energies",
+        string walker_outfile_name = "ns.walkers",
         string outmatrix_end = ".csv",
-        int grid_size = 500
+        int grid_size = 500,
+        vector<double> pair_potential_params = {5., 2., 5., .5, 0.5, 3., 1., 0.1},
+        std::filesystem::path savepath = filesystem::current_path()
     ) : 
     pressure{pressure}, 
     n_walkers{n_walkers}, 
@@ -142,12 +146,15 @@ public:
     vol_prob{vol_prob}, 
     save_walkers_every{save_walkers_every}, 
     energy_convergence{energy_convergence}, 
-    // outfile(outfile_name),
-    outmatrix_end(outmatrix_end),
-    grid_size(grid_size),
-    gen(rd()), 
-    randfloat(0.0, 1.0), 
-    randint(0, n_walkers - 1)
+    savepath{savepath},
+    outfile(savepath / outfile_name),
+    walker_outfile(savepath / walker_outfile_name),
+    outmatrix_end{outmatrix_end},
+    grid_size{grid_size},
+    pair_potential_params{pair_potential_params},
+    gen{rd()},
+    randfloat{0.0, 1.0},
+    randint{0, n_walkers - 1}
     {
         i_iter = 0;
         all_vol_tried = 0;
@@ -176,15 +183,17 @@ public:
             this->monitor_acceptance_every = 100000;
         }
 
-        if (outfile_name.has_value()) {
-            this->outfile_name = outfile_name.value();
-        } else {
-            this->outfile_name = "run_" + to_string(pressure) + ".energies";
-        }
+        // if (outfile_name.has_value()) {
+        //     this->outfile_name = outfile_name.value();
+        // } else {
+        //     this->outfile_name = "run_" + to_string(pressure) + ".energies";
+        // }
 
-        outfile.open(this->outfile_name);
-        outfile << "iter, energy, lattice parameter, distance" << endl;
+        // this->outfile.open(this->outfile_name);
+        outfile << "# iter, energy, lattice parameter, distance" << endl;
+        walker_outfile << "# n_walkers " + to_string(n_walkers) << " save_every " + to_string(save_walkers_every)  << endl;
         
+        cout << "constructor" << pressure << savepath << endl;
     }
     
     // Custom move constructor
@@ -201,8 +210,10 @@ public:
         vol_prob{other.vol_prob}, 
         save_walkers_every{other.save_walkers_every}, 
         energy_convergence{other.energy_convergence},
-        outmatrix_end(other.outmatrix_end),
-        grid_size(other.grid_size),
+        savepath{std::move(savepath)},
+        outmatrix_end{other.outmatrix_end},
+        grid_size{other.grid_size},
+        pair_potential_params{other.pair_potential_params},
 
         gen(std::move(other.gen)), 
         randfloat(std::move(other.randfloat)), 
@@ -229,6 +240,10 @@ public:
         // Move the file stream
         outfile = std::move(other.outfile);
         other.outfile.close();
+        walker_outfile = std::move(other.walker_outfile);
+        other.walker_outfile.close();
+
+        cout << "move constructor" << pressure << savepath << endl;
     }
 
     // Custom copy constructor
@@ -271,6 +286,9 @@ public:
         if (outfile.is_open()) {
             outfile.close();
         }
+        if (walker_outfile.is_open()) {
+            walker_outfile.close();
+        }
     }
 
 private:
@@ -287,8 +305,15 @@ private:
     double vol_prob;
     int save_walkers_every;
     double energy_convergence;
+    std::filesystem::path savepath;
+    ofstream outfile;
+    ofstream walker_outfile;
+    string outfile_name;
+    string walker_outfile_name;
     string outmatrix_end;
     int grid_size;
+    vector<double> pair_potential_params;
+    random_device rd;
     mt19937 gen;
     uniform_real_distribution<> randfloat;
     uniform_int_distribution<> randint;
@@ -304,10 +329,7 @@ private:
     int handle_stepsize_every;
     int monitor_acceptance_every;
     double emax;
-    ofstream outfile;
-    string outfile_name;
-
-    random_device rd;
+    
 
     vector<Walker> walkers;
     vector<Walker> samples;
@@ -349,21 +371,22 @@ public:
         Eigen::VectorXd r = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
         Eigen::VectorXd l = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
 
+        // Note: this is equivalent to `xy` indexing in np.meshgrid
         for (int i_r = 0; i_r < r.size(); ++i_r) {
             for (int i_l = 0; i_l < l.size(); ++i_l) {
                 Eigen::Vector2d vec(2);
                 vec << 0, r(i_r);
-                pes(i_r, i_l) = potential_energy(vec, l(i_l));
-                rr(i_r, i_l) = r(i_r);
-                ll(i_r, i_l) = l(i_l);
+                pes(i_l, i_r) = potential_energy(vec, l(i_l));
+                rr(i_l, i_r) = r(i_r);
+                ll(i_l, i_r) = l(i_l);
             }
         }
 
-        string header = "lattice_param " + to_string(0) + " " + to_string(latt_max);
-        header += " distance " + to_string(0) + " " + to_string(latt_max);
-        writeMatrixToCSV(pes, "matrix_pes" + to_string(pressure) + ".csv", header);
-        writeMatrixToCSV(rr, "matrix_rr" + to_string(pressure) + ".csv", header);
-        writeMatrixToCSV(ll, "matrix_ll" + to_string(pressure) + ".csv", header);
+        string header = "distance " + to_string(0) + " " + to_string(latt_max);
+        header += " latt_param " + to_string(0) + " " + to_string(latt_max);
+        writeMatrixToCSV(pes, savepath / ("matrix_pes" + outmatrix_end), header);
+        // writeMatrixToCSV(rr, savepath / ("matrix_rr" + outmatrix_end), header);
+        // writeMatrixToCSV(ll, savepath / ("matrix_ll" + outmatrix_end), header);
     }
 
     VectorXd pair_potential(
@@ -372,9 +395,22 @@ public:
         VectorXd result(r.size());
         for (int i = 0; i < r.size(); ++i) {
             result[i] = (
-                repulsive_gauss(r[i], 5, 2) 
-                + dip_function(r[i], 5, .5, 0.5) 
-                + dip_function(r[i], 3, 1., 0.1) 
+                repulsive_gauss(
+                    r[i], 
+                    pair_potential_params[0],  // 5, 
+                    pair_potential_params[1]  // 2
+                ) 
+                + dip_function(r[i], 
+                    pair_potential_params[2],  // 5, 
+                    pair_potential_params[3],  // .5, 
+                    pair_potential_params[4]  // 0.5
+                ) 
+                + dip_function(
+                    r[i], 
+                    pair_potential_params[5],  // 3, 
+                    pair_potential_params[6],  // 1., 
+                    pair_potential_params[7]  // 0.1
+                ) 
             );
         }
         return result;
@@ -507,9 +543,14 @@ public:
     }
 
     void ns_iteration() {
-        // if (i_iter % save_walkers_every == 0) {
-        //     walker_saves.push_back(walkers);
-        // }
+        if (i_iter % save_walkers_every == 0) {
+            for (auto w : walkers) {
+                auto a = w.latt_param;
+                auto d = abs(w.positions[1] - w.positions[0]);
+                walker_outfile << setw(12) << setprecision(6) << fixed << a << " " << d << endl;
+            }
+
+        }
 
         int cull_ind = distance(
             walker_energies.begin(), 
