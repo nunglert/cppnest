@@ -346,17 +346,20 @@ public:
     ) {
         Walker new_walker = walker;
 
-        double scaling = 1 + randfloat(gen) * stepsize;
-        double new_latt_param = new_walker.latt_param * scaling;
+        double shift = (-0.5 + randfloat(gen)) * stepsize;
+        auto scaling = (walker.latt_param + shift) / walker.latt_param;
+        double new_latt_param = new_walker.latt_param + shift;
         if (new_latt_param < latt_min || new_latt_param > latt_max) {
-            return {false, new_walker, true};
+            return {false, walker, true};
         }
         VectorXd new_pos = new_walker.positions * scaling;
         double energy = potential_energy(new_pos, new_latt_param);
 
         bool acc = energy < emax;
         if (acc) {
-            new_walker.positions = new_pos;
+            new_walker.positions = new_pos.unaryExpr(
+                [new_latt_param](double v) { return pos_mod(v, new_latt_param); }
+             );
             new_walker.latt_param = new_latt_param;
             new_walker.energy = energy;
         }
@@ -372,16 +375,17 @@ public:
         Walker new_walker = walker;
         VectorXd shift = VectorXd::NullaryExpr(
             walker.positions.size(), 
-            [&](int) { return randfloat(gen) * stepsize; }
+            [&](int) { return (-0.5 + randfloat(gen)) * stepsize; }
         );
         VectorXd new_pos = walker.positions + shift;
         double energy = potential_energy(new_pos, walker.latt_param);
 
         bool acc = energy < emax;
         if (acc) {
-            // new_walker.positions = new_pos.array().fmod(new_walker.latt_param);
             auto K = new_walker.latt_param;
-            new_walker.positions = new_pos.unaryExpr([K](double v) { return fmod(v, K); });
+            new_walker.positions = new_pos.unaryExpr(
+                [K](double v) { return pos_mod(v, K); }
+            );
             new_walker.energy = energy;
         }
 
@@ -463,8 +467,16 @@ public:
                 auto d = abs(w.positions[1] - w.positions[0]);
                 walker_outfile << setw(12) << setprecision(6) << fixed << a << " " << d << endl;
             }
-
         }
+
+        // for (auto w : walkers) {
+        //     for (int i = 0; i < w.positions.size(); ++i) {
+        //         if (w.positions(i) > w.latt_param) {
+        //             cout << "ALARM" << endl;
+        //             throw exception();
+        //         }
+        //     }
+        // }
 
         int cull_ind = distance(
             walker_energies.begin(), 
@@ -526,6 +538,12 @@ public:
 
         walker_energies[cull_ind] = walker_to_walk.energy;
         walkers[cull_ind] = walker_to_walk;
+
+        auto s = samples[i_iter];
+        if (abs(s.positions(0) - s.positions(1)) > s.latt_param) {
+            cout << "ALARM" << endl;
+            throw exception();
+        }
 
         auto a = samples[i_iter].latt_param;
         auto d = abs(samples[i_iter].positions[1] - samples[i_iter].positions[0]);

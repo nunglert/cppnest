@@ -1,6 +1,6 @@
 /home/nico/code/toyns/build/src/run \
     --pressures "0., 2.5, 5, 7.5, 10." \
-    --n_walkers 50 \
+    --n_walkers 10 \
     --n_iterations 1000 \
     --latt_max 20 \
     --n_walklength 1000 \

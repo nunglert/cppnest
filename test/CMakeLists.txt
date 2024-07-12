@@ -27,6 +27,8 @@ cmake_minimum_required(VERSION 3.12)
 
     add_executable(test_utils test_utils.cpp)
     target_link_libraries(test_utils utils)
+    add_test(NAME test_utils COMMAND test_utils)
+    target_link_libraries(test_utils ${PYTHON_LIBRARIES})
     
     # add_executable(test_ParallelizationExample test_ParallelizationExample.cpp)
     # target_link_libraries(test_ParallelizationExample ParallelizationExample)

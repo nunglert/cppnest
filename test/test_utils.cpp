@@ -15,6 +15,7 @@
 
 // namespace plt = matplotlibcpp;
 
+
 int main() {
 
     Eigen::MatrixXd matrix(3, 3);
@@ -25,6 +26,9 @@ int main() {
     string header = "lattice_param " + to_string(1) + " " + to_string(1);
     header += " distance " + to_string(2) + " " + to_string(2);
     writeMatrixToCSV(matrix, "matrix_test.csv", header);
+
+    assert(doubles_similar(pos_mod(1.2, 1.), 0.2, 1.e-12));
+    assert(doubles_similar(pos_mod(-1.2, 1.), 0.8, 1.e-12));
 
     return 0;
 }

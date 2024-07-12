@@ -51,3 +51,11 @@ void writeMatrixToCSV(
         std::cerr << "Unable to open file: " << filename << std::endl;
     }
 }
+
+bool doubles_similar(double a, double b, double tol) {
+    return abs(a - b) < tol;
+}
+
+double pos_mod(double a, double b) {
+    return fmod(fmod(a, b) + b, b);
+}
