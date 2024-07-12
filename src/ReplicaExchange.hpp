@@ -40,25 +40,25 @@ vector<vector<SwapPair>> get_swap_phase_replica_indices(int num_replicas) {
 }
 
 bool swap_single_pair(
-    NestedSampling& run0, 
-    NestedSampling& run1, 
+    unique_ptr<NestedSampling>& run0, 
+    unique_ptr<NestedSampling>& run1, 
     int replica_run0, 
     int replica_run1
 ) {
-    auto& w0 = run0.get_walkers()[replica_run0];
-    auto& w1 = run1.get_walkers()[replica_run1];
+    auto& w0 = run0->get_walkers()[replica_run0];
+    auto& w1 = run1->get_walkers()[replica_run1];
 
-    double delta_p = run1.get_pressure() - run0.get_pressure();
+    double delta_p = run1->get_pressure() - run0->get_pressure();
     double e0_new = w0.energy + delta_p * w0.latt_param;
     double e1_new = w1.energy - delta_p * w1.latt_param;
 
-    bool acc = e1_new < run0.get_emax() && e0_new < run1.get_emax();
+    bool acc = e1_new < run0->get_emax() && e0_new < run1->get_emax();
     if (acc) {
         w0.energy = e0_new;
         w1.energy = e1_new;
-        swap(run0.get_walkers()[replica_run0], run1.get_walkers()[replica_run1]);
-        run0.get_walker_energies()[replica_run0] = e1_new;
-        run1.get_walker_energies()[replica_run1] = e0_new;
+        swap(run0->get_walkers()[replica_run0], run1->get_walkers()[replica_run1]);
+        run0->get_walker_energies()[replica_run0] = e1_new;
+        run1->get_walker_energies()[replica_run1] = e0_new;
     }
 
     return acc;
@@ -157,34 +157,37 @@ public:
             oss.str("");
             oss << i << outmatrix_end;
             auto run_outmatrix_end = oss.str();
-            simulations.emplace_back(
-                n_iterations,
-                handle_stepsize_every,
-                monitor_acceptance_every,
-                pressure[i],
-                n_walkers,
-                n_walklength,
-                latt_max,
-                latt_min,
-                cutoff,
-                sc_dim,
-                stepsize_atom,
-                stepsize_vol,
-                vol_prob,
-                save_walkers_every,
-                energy_convergence,
-                run_filename,
-                run_walker_filename,
-                run_outmatrix_end,
-                grid_size,
-                pair_potential_params,
-                savepath
+
+            simulations.push_back(
+                make_unique<NestedSampling>(
+                    n_iterations,
+                    handle_stepsize_every,
+                    monitor_acceptance_every,
+                    pressure[i],
+                    n_walkers,
+                    n_walklength,
+                    latt_max,
+                    latt_min,
+                    cutoff,
+                    sc_dim,
+                    stepsize_atom,
+                    stepsize_vol,
+                    vol_prob,
+                    save_walkers_every,
+                    energy_convergence,
+                    run_filename,
+                    run_walker_filename,
+                    run_outmatrix_end,
+                    grid_size,
+                    pair_potential_params,
+                    savepath
+                )
             );
         }
     }
 
 protected:
-    vector<NestedSampling> simulations;
+    vector<unique_ptr<NestedSampling>> simulations;
     int num_simulations;
     int num_iterations;
     std::mutex mtx, mtx_sync;
@@ -198,8 +201,8 @@ protected:
 
 public:
 
-    NestedSampling& get_simulation(int index) {
-        return simulations.at(index);
+    unique_ptr<NestedSampling>& get_simulation(int index) {
+        return simulations[index];
     }
 
     virtual void func() {
@@ -207,26 +210,26 @@ public:
     }
 
     void run_simulation(
-        NestedSampling& simulation
+        unique_ptr<NestedSampling>& simulation
     ) {
-        simulation.compute_pes();
-        simulation.initialize_walkers();
+        simulation->compute_pes();
+        simulation->initialize_walkers();
         for (int i = 0; i < num_iterations; ++i) {
             {
                 std::unique_lock<std::mutex> lock(mtx);
                 cv.wait(
                     lock, [&]() { return i == i_iter; }
                 );
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration " + to_string(i));
+                log("Simulation " + std::to_string(simulation->get_pressure()) + " before iteration " + to_string(i));
             }
             
-            simulation.ns_iteration();
+            simulation->ns_iteration();
 
             {
                 std::unique_lock<std::mutex> lock(mtx);
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration " + to_string(i));
+                log("Simulation " + std::to_string(simulation->get_pressure()) + " finished iteration " + to_string(i));
                 completed_iterations++;
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
+                log("Simulation " + std::to_string(simulation->get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
                 cv_main.notify_all();
                 cv.wait(
                     lock, [&]() { return completed_main_iterations == i + 1; }
@@ -286,11 +289,10 @@ public:
         string outfile_name = "exchange_matrix.data",
         Args&&... args
     ) : 
-    ParallelNestedSampling(
-        std::forward<Args>(args)...),
+        ParallelNestedSampling(std::forward<Args>(args)...),
         exchange_matrix(num_iterations, num_simulations - 1),
         gen(rd()),
-        randint(0, simulations[0].get_n_walkers() - 1),
+        randint(0, simulations[0]->get_n_walkers() - 1),
         swap_inds(n_configs * (num_simulations - 1) * 2),
         outfile(savepath / outfile_name)
     {
@@ -314,7 +316,7 @@ private:
 public:
 
     void func() override {
-        auto i_iter = simulations[0].get_i_iter();
+        auto i_iter = simulations[0]->get_i_iter();
         if (i_iter % swap_every == 0) {
             generate(
                 swap_inds.begin(), 

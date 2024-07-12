@@ -54,21 +54,21 @@ int main() {
 
     // auto run0 = parallel_ns.get_simulation(0);
     // auto run1 = parallel_ns.get_simulation(5);
-    NestedSampling& run0 = parallel_ns.get_simulation(0);
-    NestedSampling& run1 = parallel_ns.get_simulation(5);
-    run0.initialize_walkers();
-    run1.initialize_walkers();
+    unique_ptr<NestedSampling>& run0 = parallel_ns.get_simulation(0);
+    unique_ptr<NestedSampling>& run1 = parallel_ns.get_simulation(5);
+    run0->initialize_walkers();
+    run1->initialize_walkers();
 
     int replica_ind0 = 0;
     int replica_ind1 = 0;
-    auto w0 = run0.get_walkers()[replica_ind0];
-    auto w1 = run1.get_walkers()[replica_ind1];
+    auto w0 = run0->get_walkers()[replica_ind0];
+    auto w1 = run1->get_walkers()[replica_ind1];
 
     auto acc = swap_single_pair(run0, run1, replica_ind0, replica_ind1);
     cout << "Accepted: " << acc << endl;
 
-    auto w0_swapped = run0.get_walkers()[replica_ind0];
-    auto w1_swapped = run1.get_walkers()[replica_ind1];
+    auto w0_swapped = run0->get_walkers()[replica_ind0];
+    auto w1_swapped = run1->get_walkers()[replica_ind1];
 
     if (acc) {
       assert(w0.latt_param == w1_swapped.latt_param);
