@@ -37,7 +37,7 @@ int main() {
     vector<double> pressures{0.,1.,2.,3.,4.,5.};
     ParallelNestedSampling parallel_ns(
       pressures,  // pressure
-      100,  // n_iterations
+      10,  // n_iterations
       100,  // handle_stepsize_every
       100,  // monitor_acceptance_every
       50,  // n_walkers
@@ -100,7 +100,7 @@ int main() {
       1, // swap_every
       "exchange_matrix.data", // outfile_name
       pressures,  // pressure
-      10000,  // n_iterations
+      100,  // n_iterations
       100,  // handle_stepsize_every
       100,  // monitor_acceptance_every
       50,  // n_walkers

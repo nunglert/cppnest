@@ -19,6 +19,26 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(NestedSampling.testA NestedSampling)
     add_test(NAME NestedSampling.testA COMMAND NestedSampling.testA)
     target_link_libraries(NestedSampling.testA ${PYTHON_LIBRARIES})
+
+    add_executable(test_stuff test_stuff.cpp)
+    target_link_libraries(test_stuff NestedSampling)
+    add_test(NAME test_stuff COMMAND test_stuff)
+    target_link_libraries(test_stuff ${PYTHON_LIBRARIES})
+
+    add_executable(test_StructureUtils test_StructureUtils.cpp)
+    target_link_libraries(test_StructureUtils NestedSampling)
+    add_test(NAME test_StructureUtils COMMAND test_StructureUtils)
+    target_link_libraries(test_StructureUtils ${PYTHON_LIBRARIES})
+
+    add_executable(test_MCMC test_MCMC.cpp)
+    target_link_libraries(test_MCMC NestedSampling)
+    add_test(NAME test_MCMC COMMAND test_MCMC)
+    target_link_libraries(test_MCMC ${PYTHON_LIBRARIES})
+
+    add_executable(test_InteractionModel test_InteractionModel.cpp)
+    target_link_libraries(test_InteractionModel NestedSampling)
+    add_test(NAME test_InteractionModel COMMAND test_InteractionModel)
+    target_link_libraries(test_InteractionModel ${PYTHON_LIBRARIES})
     
     add_executable(test_ReplicaExchange test_ReplicaExchange.cpp)
     target_link_libraries(test_ReplicaExchange ReplicaExchange)

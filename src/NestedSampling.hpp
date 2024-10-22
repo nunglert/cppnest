@@ -1,3 +1,6 @@
+#ifndef NestedSampling_HPP
+#define NestedSampling_HPP
+
 #include <iostream>
 #include <vector>
 #include <cmath>
@@ -107,10 +110,35 @@ public:
 };
 
 
+// VectorXd pair_potential(
+//     const VectorXd& r, double d = 1.0, double r_e = 1.0, double a = 1.0
+// ) {
+//     VectorXd result(r.size());
+//     for (int i = 0; i < r.size(); ++i) {
+//         result[i] = (
+//             repulsive_gauss(r[i], 5, 2) 
+//             + dip_function(r[i], 5, .5, 0.5) 
+//             + dip_function(r[i], 3, 1., 0.1) 
+//         );
+//     }
+//     return result;
+// }
+
+// double potential_energy(
+//     const VectorXd& positions, 
+//     double latt_param,
+//     double pressure
+// ) {
+//     VectorXd interaction_dists = center_at_atoms(positions, latt_param, cutoff, sc_dim);
+//     VectorXd abs_dists = interaction_dists.cwiseAbs();
+//     double energy_sum = pair_potential(abs_dists).sum();
+//     return energy_sum + pressure * latt_param;
+// }
+
 class NestedSampling {
 public:
     NestedSampling(
-        // function<VectorXd(const VectorXd&)> energy_fn, 
+        // function<double(const VectorXd&, double)> energy_fn, 
         optional<int> n_iterations = 1000,
         optional<int> handle_stepsize_every = 100,
         optional<int> monitor_acceptance_every = 100,
@@ -598,31 +626,32 @@ public:
 };
 
 
-class Test {
-public:
-    Test(
-        int a = 1,
-        double b = 2,
-        optional<double> c = 2
-    ) : a(a), b(b) {
-        if (c.has_value()) {
-            this->c = c.value();
-        } else {
-            this->c = 1000;
-        }
-    }
+// class Test {
+// public:
+//     Test(
+//         int a = 1,
+//         double b = 2,
+//         optional<double> c = 2
+//     ) : a(a), b(b) {
+//         if (c.has_value()) {
+//             this->c = c.value();
+//         } else {
+//             this->c = 1000;
+//         }
+//     }
 
 
-private:
-    int a;
-    double b;
-    double c;
+// private:
+//     int a;
+//     double b;
+//     double c;
 
-public:
+// public:
 
-    void print() {
-        cout << a << endl;
-        cout << b << endl;
-        cout << c << endl;
-    }
-};
+//     void print() {
+//         cout << a << endl;
+//         cout << b << endl;
+//         cout << c << endl;
+//     }
+// };
+#endif // NestedSampling_HPP

@@ -27,7 +27,7 @@ int main() {
   // function<VectorXd(const VectorXd&)> energy_fn = morse_potential;
   // NestedSampling ns(&energy_fn, 1000, 100);
   NestedSampling ns(
-    10000,
+    100,
     100,
     100,
     5,
