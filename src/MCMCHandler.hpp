@@ -142,20 +142,26 @@ public:
 
 
 };
-
 class MCMCHandler {
 
 public:
     vector<shared_ptr<StepDriverBase>> step_drivers;
     int walklength;
+    vector<double> probabilities;  // Probabilities based on n_calls
+    vector<double> stepsizes;      // Stepsizes for each step driver
+    vector<double> acc_steps;      // Stepsizes for each step driver
+    vector<double> tried_steps;      // Stepsizes for each step driver
+    RNG& rng_engine;               // Random number generator
 
     MCMCHandler(
-        vector<shared_ptr<StepDriverBase>> step_drivers
+        int walklength,
+        RNG& rng_engine
     ) 
     : 
-    step_drivers{step_drivers}
+    step_drivers{step_drivers},
+    walklength{walklength},
+    rng_engine{rng_engine}  // Pass RNG engine to constructor
     {
-        
     }
 
     // Function to register a new move (step driver)
@@ -163,16 +169,58 @@ public:
         step_drivers.push_back(std::move(move));
     }
 
+    // Initialize function to compute probabilities and collect stepsizes
     void initialize() {
-        for (auto driver : step_drivers) {
-            
+        double total_n_calls = 0.0;
+
+        // First, sum all the n_calls from the step drivers
+        for (const auto& driver : step_drivers) {
+            total_n_calls += driver->n_calls;
+        }
+
+        // Now, compute the probabilities and collect stepsizes
+        for (const auto& driver : step_drivers) {
+            double prob = driver->n_calls / total_n_calls;  // Probability
+            probabilities.push_back(prob);                 // Store probability
+            stepsizes.push_back(driver->step_size);         // Collect step size
+            acc_steps.push_back(0);
+            tried_steps.push_back(0);
         }
     }
 
+    // Function to perform the random walk
+    void perform_random_walk(WalkerConfig& walker, double Emax) {
+        for (int step = 0; step < walklength; ++step) {
+            // Select a random step driver based on the probabilities
+            int selected_driver = select_step();
 
+            // Run the selected step driver
+            auto accepted = step_drivers[selected_driver]->run(walker, stepsizes[selected_driver], Emax);
+            auto tried = step_drivers[selected_driver]->tries_per_call;
+            acc_steps[selected_driver] += accepted;
+            tried_steps[selected_driver] += tried;
+            cout << selected_driver << ", acc/tried: " << accepted << "/"  << tried << " - " << acc_steps[selected_driver]/tried_steps[selected_driver] << endl;
+        }
+    }
 
+private:
+    // Helper function to select a step driver based on the calculated probabilities
+    int select_step() {
+        double rand_num = rng_engine.random_float();  // Generate a random number between 0 and 1
+        double cumulative_prob = 0.0;
+
+        for (size_t i = 0; i < probabilities.size(); ++i) {
+            cumulative_prob += probabilities[i];
+            if (rand_num <= cumulative_prob) {
+                return i;  // Return the index of the selected step driver
+            }
+        }
+
+        return probabilities.size() - 1;  // Default to the last driver in case of rounding errors
+    }
 };
 
 #endif // MCMCHandler_HPP
+
 
 

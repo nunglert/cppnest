@@ -23,7 +23,7 @@ cmake_minimum_required(VERSION 3.12)
     add_executable(test_stuff test_stuff.cpp)
     target_link_libraries(test_stuff NestedSampling)
     add_test(NAME test_stuff COMMAND test_stuff)
-    target_link_libraries(test_stuff ${PYTHON_LIBRARIES})
+    target_link_libraries(test_stuff ${PYTHON_LIBRARIES} dl)
 
     add_executable(test_StructureUtils test_StructureUtils.cpp)
     target_link_libraries(test_StructureUtils NestedSampling)

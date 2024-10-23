@@ -45,6 +45,7 @@ class StepDriverBase {
 public:
     // string name;
     int n_calls;
+    int tries_per_call;
     double step_size;
     double step_size_max;
     double min_rate;
@@ -55,6 +56,7 @@ public:
     StepDriverBase(
         // string name,
         int n_calls,
+        int tries_per_call,
         double step_size,
         double step_size_max,
         double min_rate,
@@ -64,6 +66,7 @@ public:
     : 
     // name{name},
     n_calls{n_calls},
+    tries_per_call{tries_per_call},
     step_size{step_size},
     step_size_max{step_size_max},
     min_rate{min_rate},
@@ -84,7 +87,7 @@ public:
     * @return tuple containing acceptance rate of step and resulting 
     *   WalkerConfig. 
     */
-    virtual double run(
+    virtual int run(
         WalkerConfig& walker,
         double step_size,
         double Emax
@@ -137,6 +140,7 @@ public:
     StepDriverBase(
         // name,
         n_calls,
+        1,
         step_size,
         step_size_max,
         min_rate,
@@ -179,7 +183,7 @@ std::tuple<double, Eigen::Matrix3d> propose_volume_step(
     return std::make_tuple(p_accept, transform);
 }
 
-double run(
+int run(
     WalkerConfig& walker,
     double step_size,
     double Emax
@@ -207,7 +211,7 @@ double run(
     );
     if (reject_shape) {
         // If criteria are violated, reject the step
-        return 0.;
+        return 0;
     }
 
     walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
@@ -219,10 +223,10 @@ double run(
     if (walker.energy >= Emax) {
         walker.positions = old_positions;
         walker.cell = old_cell;
-        return 0.;
+        return 0;
     }
     else {
-        return 1.;
+        return 1;
     }
 }
 
@@ -256,6 +260,7 @@ public:
     StepDriverBase(
         // name,
         n_calls,
+        n_atoms,
         step_size,
         step_size_max,
         min_rate,
@@ -265,10 +270,9 @@ public:
     n_atoms{n_atoms},
     model{model}
     {
-
     }
 
-double run(
+int run(
     WalkerConfig& walker,
     double step_size,
     double Emax
@@ -286,7 +290,7 @@ double run(
         total_acc += acc;
     }
 
-    return total_acc / n_atoms;
+    return total_acc;
 }
 
 

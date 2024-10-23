@@ -70,6 +70,11 @@ cmake_minimum_required(VERSION 3.12)
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
     include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
+    
+    include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
+    # include_directories(/usr/include)
+
+    include_directories(${CLERI_INCLUDE_DIRS})
 
     find_package(PythonLibs REQUIRED)
     include_directories(${PYTHON_INCLUDE_DIRS})
