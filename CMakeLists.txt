@@ -26,6 +26,12 @@ cmake_minimum_required(VERSION 3.12)
         add_compile_options(-Wall -Werror -pedantic)
     endif()
 
+
+# Set the default build type to Debug
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build (Debug, Release, etc.)" FORCE)
+    endif()
+
 # configure CMAKE_BUILD_TYPE=DEBUG to use AddressSanitizer (ASAN) for supported compilers
 
     set(FLAG "-fsanitize=address")

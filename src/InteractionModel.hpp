@@ -1,13 +1,65 @@
+#ifndef InteractionModel_HPP
+#define InteractionModel_HPP
+
 #include <iostream>
 #include <vector>
 #include <Eigen/Dense>
 #include <cmath>
 #include <limits>
+#include <random>
+#include <algorithm>
+#include <StructureUtils.hpp>
 
 using namespace std;
 
+class InteractionModelBase {
+
+public:
+    double pressure;
+
+    virtual ~InteractionModelBase() = default;
+
+    InteractionModelBase(
+        double pressure
+    )
+    : pressure(pressure)
+    {
+        if (pressure < 0) {
+            throw runtime_error("Need pressure >= 0");
+        }
+    }
+
+    void eval_energy(WalkerConfig &walker) {
+        double energy = 0;
+        if (pressure > 0) {
+            energy += pressure * get_volume(walker.cell);
+        }
+        energy += eval_potential_energy(walker);
+        walker.energy = energy;
+    }
+
+    virtual tuple<int, double> move_atom_1(
+        Eigen::MatrixXd& pos, 
+        const Eigen::Matrix3d& cell, 
+        int d_i, 
+        const Eigen::Vector3d& d_pos, 
+        double dEmax
+    ) {
+        throw runtime_error("move_atom_1 is not implemented!");
+        return make_tuple(10, 0.);
+    };
+
+protected:
+
+    // eval_potential_energy needs to be specified by derived class
+    virtual double eval_potential_energy(const WalkerConfig &walker) const = 0;
+
+};
+
+
+
 // Define the Model class to encapsulate all functions and parameters.
-class Model {
+class JaglaModel : public InteractionModelBase {
 public:
     // Parameters related to the Jagla potential
     double sigma;
@@ -16,9 +68,20 @@ public:
     double w_r;
     double cutoff;
     double cutoff_sq;
+    double pressure;
 
     // Constructor to initialize the default parameters
-    Model() : sigma(1.0), d_a(1.72), w_a(-1.0), w_r(3.5), cutoff(3.0) {
+    JaglaModel(
+        double pressure
+    ) 
+    : 
+    InteractionModelBase(pressure),
+    sigma(1.0), 
+    d_a(1.72), 
+    w_a(-1.0), 
+    w_r(3.5), 
+    cutoff(3.0)
+    {
         cutoff_sq = cutoff * cutoff;
     }
 
@@ -51,10 +114,17 @@ public:
     }
 
     // Method to evaluate the energy of the configuration
-    double eval_energy(
+    double eval_potential_energy(
+        const WalkerConfig &walker
+    ) const override  {
+        return get_potential_energy(walker.positions, walker.cell);
+    }
+
+    double get_potential_energy(
         const Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell
-    ) {
+    ) const {
+    
     int N = pos.rows();
     Eigen::Matrix3d cell_inv = cell.inverse();  // Inverse of the cell matrix
 
@@ -122,7 +192,7 @@ tuple<int, double> move_atom_1(
     int d_i, 
     const Eigen::Vector3d& d_pos, 
     double dEmax
-) {
+) override {
     int N = pos.rows();
     Eigen::Matrix3d cell_inv = cell.inverse();  // Inverse of the cell matrix
     Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  // Transform positions into lattice coordinates
@@ -218,5 +288,6 @@ tuple<int, double> move_atom_1(
     }
 }
 
-
 };
+
+#endif // InteractionModel_HPP

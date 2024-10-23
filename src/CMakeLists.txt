@@ -10,6 +10,9 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(StructureUtils INTERFACE)
     target_include_directories(StructureUtils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    add_library(RNG INTERFACE)
+    target_include_directories(RNG INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     
     add_library(ReplicaExchange INTERFACE)
     target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})

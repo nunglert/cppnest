@@ -1,6 +1,7 @@
 #ifndef MCMC_HPP
 #define MCMC_HPP
 
+#include <cassert>  // assert
 #include <iostream>
 #include <vector>
 #include <cmath>
@@ -14,50 +15,41 @@
 #include <optional>
 #include <iomanip>
 #include "NestedSampling.hpp"
+#include "InteractionModel.hpp"
 #include "StructureUtils.hpp"
+#include "RNG.hpp"
+#include <type_traits>
+#include <stdexcept>
 
 using namespace std;
 
-class WalkerConfig {
-public:
-    Eigen::Matrix3d positions;
-    Eigen::Matrix3d cell;
-    double energy;
 
-    WalkerConfig(const Matrix3d& pos, const Matrix3d& cell, double en)
-        : positions(pos), cell(cell), energy(en) {
-            // cout << "walker constructor called" << endl;
-        }
-
-    // Copy constructor
-    WalkerConfig(const WalkerConfig& other)
-        : positions(other.positions), cell(other.cell), energy(other.energy) {
-            // cout << "walker copy constructor called" << endl;
-        }
-
-    // Copy assignment constructor
-    WalkerConfig& operator=(const WalkerConfig& other) {
-        // Check for self-assignment (a = a)
-        cout << "walker copy assignment constructor called" << endl;
-        if (this == &other) {
-            return *this;  // Return *this to allow chained assignments
-        }
-
-        // Perform a deep copy of the fields
-        positions = other.positions;
-        cell = other.cell;
-        energy = other.energy;
-
-        return *this;  // Return *this to allow chained assignments
-    }
-
-};
+template <typename, typename = std::void_t<>>
+struct has_eval_energy : false_type {};
+template <typename T>
+struct has_eval_energy<T, void_t<decltype(declval<T>().eval_energy())>> : true_type {};
+template <typename T>
+bool check_has_eval_energy(T& obj) {
+    return has_eval_energy<T>::value;
+}
+template <typename, typename = std::void_t<>>
+struct has_move_atom_1 : false_type {};
+template <typename T>
+struct has_move_atom_1<T, void_t<decltype(declval<T>().move_atom_1())>> : true_type {};
+template <typename T>
+bool check_has_move_atom_1(T& obj) {
+    return has_move_atom_1<T>::value;
+}
 
 class StepDriverBase {
 public:
-    virtual void print() const {
-        std::cout << "Base class\n";
-    }
+    // string name;
+    int n_calls;
+    double step_size;
+    double step_size_max;
+    double min_rate;
+    double max_rate;
+    RNG& rng_engine;
     
     // Virtual destructor to ensure proper cleanup of derived objects
     StepDriverBase(
@@ -66,7 +58,8 @@ public:
         double step_size,
         double step_size_max,
         double min_rate,
-        double max_rate
+        double max_rate,
+        RNG& rng_engine
     )
     : 
     // name{name},
@@ -74,25 +67,29 @@ public:
     step_size{step_size},
     step_size_max{step_size_max},
     min_rate{min_rate},
-    max_rate{max_rate}
+    max_rate{max_rate},
+    rng_engine{rng_engine}
     {
 
     }
     virtual ~StepDriverBase() = default;
 
-    virtual tuple<int, WalkerConfig> run(
-        WalkerConfig walker,
+    /**
+    * @brief Function to run the MC move.
+    * 
+    * @param walker
+    * @param step_size
+    * @param Emax
+    * 
+    * @return tuple containing acceptance rate of step and resulting 
+    *   WalkerConfig. 
+    */
+    virtual double run(
+        WalkerConfig& walker,
         double step_size,
-        double Emax,
-        double pressure
+        double Emax
     ) const = 0;
 
-    // string name;
-    int n_calls;
-    double step_size;
-    double step_size_max;
-    double min_rate;
-    double max_rate;
 };
 
 
@@ -119,19 +116,22 @@ private:
     bool MC_cell_flat_V_prior;
     double min_volume_per_atom;
     double max_volume_per_atom;
-    function<double(WalkerConfig, double)> energy_fn;
+    // function<double(WalkerConfig, double)> energy_fn;
+    shared_ptr<InteractionModelBase> model;
 
 public:
     VolumeStepDriver(
-        function<double(WalkerConfig, double)> energy_fn,
+        // function<double(WalkerConfig, double)> energy_fn,
+        shared_ptr<InteractionModelBase> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
+        RNG& rng_engine,
         bool MC_cell_flat_V_prior,
         double min_volume_per_atom, 
-        double max_volume_per_atom 
+        double max_volume_per_atom
     )
     :
     StepDriverBase(
@@ -140,14 +140,17 @@ public:
         step_size,
         step_size_max,
         min_rate,
-        max_rate
+        max_rate,
+        rng_engine
     ),
     MC_cell_flat_V_prior{MC_cell_flat_V_prior},
     min_volume_per_atom{min_volume_per_atom},
     max_volume_per_atom{max_volume_per_atom},
-    energy_fn{energy_fn}
+    model{model}
     {
-
+        // if (not check_has_eval_energy(*model)) {
+        //     throw std::runtime_error("InteractionModel needs a eval_energy member function!");
+        // }
     }
 
 std::tuple<double, Eigen::Matrix3d> propose_volume_step(
@@ -156,7 +159,7 @@ std::tuple<double, Eigen::Matrix3d> propose_volume_step(
     const Eigen::Matrix3d& cell
 ) const {
     // Random volume perturbation (use a proper random number generator in real code)
-    double dV = step_size * positions.rows() * ((rand() / (double)RAND_MAX) - 0.5);
+    double dV = step_size * positions.rows() * (rng_engine.random_normal());
 
     double orig_V = get_volume(cell);
     double new_V = std::abs(orig_V + dV);
@@ -176,11 +179,10 @@ std::tuple<double, Eigen::Matrix3d> propose_volume_step(
     return std::make_tuple(p_accept, transform);
 }
 
-std::tuple<int, WalkerConfig> run(
-    WalkerConfig walker,
+double run(
+    WalkerConfig& walker,
     double step_size,
-    double Emax,
-    double pressure
+    double Emax
 ) const override {
     // Propose a volume step using the positions and the current cell
     auto [p_accept, transform] = propose_volume_step(
@@ -188,14 +190,15 @@ std::tuple<int, WalkerConfig> run(
         step_size,
         walker.cell       // cell is Eigen::Matrix3d
     );
-    auto walker_save = walker;
+    // auto walker_save = walker;
 
+    auto old_cell = walker.cell;
     // Apply the transformation to the cell
-    walker.cell = walker.cell * transform;
+    auto cell = walker.cell * transform;
 
     // Check if the new cell meets the shape criteria
     auto reject_shape = check_cell_shape_criteria(
-        walker.cell, 
+        cell, 
         min_volume_per_atom, 
         max_volume_per_atom, 
         1., 
@@ -203,21 +206,81 @@ std::tuple<int, WalkerConfig> run(
     );
     if (reject_shape) {
         // If criteria are violated, reject the step
-        return std::make_tuple(0, walker_save);
+        return 0.;
     }
 
     // Evaluate the new walker (you would define evaluate_energy elsewhere)
-    double new_energy = energy_fn(walker, pressure);
+    model->eval_energy(walker);
 
     // If the energy exceeds Emax, reject the step
-    if (new_energy >= Emax) {
-        return std::make_tuple(0, walker_save);
+    if (walker.energy >= Emax) {
+        return 0.;
     }
     else {
-        walker.energy = new_energy;
-        return std::make_tuple(1, walker);
+        return 1.;
     }
 }
+
+};
+
+
+
+
+class SweepStepDriver : public StepDriverBase {
+private:
+    // string name = "volume";
+    int n_atoms;
+    double min_volume_per_atom;
+    double max_volume_per_atom;
+    // function<double(WalkerConfig, double)> contrib_fn;
+    shared_ptr<InteractionModelBase> model;
+
+public:
+    SweepStepDriver(
+        // function<double(WalkerConfig, double)> contrib_fn,
+        shared_ptr<InteractionModelBase> model,
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        RNG& rng_engine,
+        int n_atoms
+    )
+    :
+    StepDriverBase(
+        // name,
+        n_calls,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine
+    ),
+    n_atoms{n_atoms},
+    model{model}
+    {
+
+    }
+
+double run(
+    WalkerConfig& walker,
+    double step_size,
+    double Emax
+) const override {
+
+    auto& pos = walker.positions;
+    auto dEmax = Emax - walker.energy;
+    int total_acc = 0;
+    for (int i_at = 0; i_at < n_atoms; i_at++) {
+        auto d_pos = rng_engine.random_normal_vector3d();
+        auto [acc, dE] = model->move_atom_1(pos, walker.cell, i_at, d_pos, dEmax);
+        total_acc += acc;
+    }
+
+    return std::make_tuple(total_acc / n_atoms, walker);
+}
+
 
 };
 

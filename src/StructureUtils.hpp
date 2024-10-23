@@ -16,6 +16,9 @@
 #include <tuple>
 // #include "NestedSampling.hpp"
 
+using namespace std;
+using namespace Eigen;
+
 
 double get_volume(const Eigen::Matrix3d& cell) {
     return cell.determinant();  // Eigen computes the determinant directly
@@ -47,6 +50,41 @@ double min_aspect_ratio(
     return is_2d ? side_aspects.head<2>().minCoeff() : side_aspects.minCoeff();
 }
 
+
+class WalkerConfig {
+public:
+    Eigen::MatrixXd positions;
+    Eigen::Matrix3d cell;
+    double energy;
+
+    WalkerConfig(const Matrix3d& pos, const Matrix3d& cell, double en)
+        : positions(pos), cell(cell), energy(en) {
+            // cout << "walker constructor called" << endl;
+        }
+
+    // Copy constructor
+    WalkerConfig(const WalkerConfig& other)
+        : positions(other.positions), cell(other.cell), energy(other.energy) {
+            // cout << "walker copy constructor called" << endl;
+        }
+
+    // Copy assignment constructor
+    WalkerConfig& operator=(const WalkerConfig& other) {
+        // Check for self-assignment (a = a)
+        cout << "walker copy assignment constructor called" << endl;
+        if (this == &other) {
+            return *this;  // Return *this to allow chained assignments
+        }
+
+        // Perform a deep copy of the fields
+        positions = other.positions;
+        cell = other.cell;
+        energy = other.energy;
+
+        return *this;  // Return *this to allow chained assignments
+    }
+
+};
 
 
 #endif // StructureUtils_HPP

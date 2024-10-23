@@ -35,6 +35,11 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_MCMC COMMAND test_MCMC)
     target_link_libraries(test_MCMC ${PYTHON_LIBRARIES})
 
+    add_executable(test_RNG test_RNG.cpp)
+    target_link_libraries(test_RNG NestedSampling)
+    add_test(NAME test_RNG COMMAND test_RNG)
+    target_link_libraries(test_RNG ${PYTHON_LIBRARIES})
+
     add_executable(test_InteractionModel test_InteractionModel.cpp)
     target_link_libraries(test_InteractionModel NestedSampling)
     add_test(NAME test_InteractionModel COMMAND test_InteractionModel)
