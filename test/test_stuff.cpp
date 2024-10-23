@@ -3,7 +3,6 @@
 #include <random> // std::cout|endl
 #include <vector>
 #include "NestedSampling.hpp"
-#include "MCMC.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <functional>
@@ -23,16 +22,10 @@ private:
     std::function<double()> func;
 };
 
-double energy_fn() {
-    std::cout << "called!" << std::endl;
-    return 1.;
-}
-
 int main() {
-    // MyClass obj([]{ std::cout << "Lambda called!" << std::endl; });
-    MyClass obj(energy_fn);
-    obj.callFunction();  // Output: Lambda called!
 
+    // check if cmake DEBUG... 
+    assert(false);
     
     return 0;
 }

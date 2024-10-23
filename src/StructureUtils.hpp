@@ -24,6 +24,20 @@ double get_volume(const Eigen::Matrix3d& cell) {
     return cell.determinant();  // Eigen computes the determinant directly
 }
 
+Eigen::MatrixXd get_new_cell_positions(
+    const Eigen::Matrix3d& new_cell, 
+    const Eigen::Matrix3d& old_cell, 
+    const Eigen::MatrixXd& positions
+) {
+    // Solve for the transformation matrix M
+    Eigen::Matrix3d M = old_cell.inverse() * new_cell;
+
+    // Scale the positions to the new cell
+    Eigen::MatrixXd new_positions = positions * M;
+
+    return new_positions;
+}
+
 double min_aspect_ratio(
     const Eigen::Matrix3d& cell,
     // double vol,
@@ -57,7 +71,7 @@ public:
     Eigen::Matrix3d cell;
     double energy;
 
-    WalkerConfig(const Matrix3d& pos, const Matrix3d& cell, double en)
+    WalkerConfig(const MatrixXd& pos, const Matrix3d& cell, double en)
         : positions(pos), cell(cell), energy(en) {
             // cout << "walker constructor called" << endl;
         }

@@ -193,15 +193,16 @@ double run(
     // auto walker_save = walker;
 
     auto old_cell = walker.cell;
+    auto old_positions = walker.positions;
     // Apply the transformation to the cell
-    auto cell = walker.cell * transform;
+    walker.cell = walker.cell * transform;
 
     // Check if the new cell meets the shape criteria
     auto reject_shape = check_cell_shape_criteria(
-        cell, 
+        walker.cell, 
         min_volume_per_atom, 
         max_volume_per_atom, 
-        1., 
+        0., 
         walker.positions.rows()
     );
     if (reject_shape) {
@@ -209,11 +210,15 @@ double run(
         return 0.;
     }
 
+    walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
+
     // Evaluate the new walker (you would define evaluate_energy elsewhere)
     model->eval_energy(walker);
 
     // If the energy exceeds Emax, reject the step
     if (walker.energy >= Emax) {
+        walker.positions = old_positions;
+        walker.cell = old_cell;
         return 0.;
     }
     else {
@@ -275,31 +280,17 @@ double run(
     for (int i_at = 0; i_at < n_atoms; i_at++) {
         auto d_pos = rng_engine.random_normal_vector3d();
         auto [acc, dE] = model->move_atom_1(pos, walker.cell, i_at, d_pos, dEmax);
+        if (acc) {
+            walker.energy += dE;
+        }
         total_acc += acc;
     }
 
-    return std::make_tuple(total_acc / n_atoms, walker);
+    return total_acc / n_atoms;
 }
 
 
 };
 
-
-
-class MCMCHandler {
-
-public:
-    MCMCHandler(
-        vector<shared_ptr<StepDriverBase>> step_drivers
-    ) 
-    : 
-    step_drivers{step_drivers}
-    {
-        
-    }
-
-vector<shared_ptr<StepDriverBase>> step_drivers;
-
-};
 
 #endif // MCMC_HPP

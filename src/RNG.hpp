@@ -12,10 +12,10 @@ using namespace Eigen;
 class RNG {
 public:
     // Constructor to initialize the random number generator with a seed
-    RNG() {
+    RNG(unsigned int seed = std::random_device{}()) : rng_engine(seed) {
         // Seed the RNG engine using std::random_device
-        std::random_device rd;
-        rng_engine = std::mt19937(rd());
+        // std::random_device rd;
+        // rng_engine = std::mt19937(rd());
     }
 
     // Function to generate a random integer between a and b (inclusive)
