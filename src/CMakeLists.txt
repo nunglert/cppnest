@@ -5,6 +5,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(NestedSampling INTERFACE)
     target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
+    add_library(NestedSampler INTERFACE)
+    target_include_directories(NestedSampler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
     add_library(MCMCHandler INTERFACE)
     target_include_directories(MCMCHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
@@ -13,6 +16,9 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(StructureUtils INTERFACE)
     target_include_directories(StructureUtils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    add_library(StructureOutput INTERFACE)
+    target_include_directories(StructureOutput INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
     add_library(RNG INTERFACE)
     target_include_directories(RNG INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  

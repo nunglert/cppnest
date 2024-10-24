@@ -139,9 +139,9 @@ public:
         
     }
 
-
-
 };
+
+
 class MCMCHandler {
 
 public:
@@ -188,6 +188,11 @@ public:
         }
     }
 
+    void reset_statistics() {
+        fill(acc_steps.begin(), acc_steps.end(), 0);
+        fill(tried_steps.begin(), tried_steps.end(), 0);
+    }
+
     // Function to perform the random walk
     void perform_random_walk(WalkerConfig& walker, double Emax) {
         for (int step = 0; step < walklength; ++step) {
@@ -221,6 +226,3 @@ private:
 };
 
 #endif // MCMCHandler_HPP
-
-
-

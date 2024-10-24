@@ -24,11 +24,28 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(test_stuff NestedSampling)
     add_test(NAME test_stuff COMMAND test_stuff)
     target_link_libraries(test_stuff ${PYTHON_LIBRARIES} dl)
+    target_link_libraries(test_stuff NestedSampling ${CLERI_LIBRARY} ${PCRE2_LIBRARY} dl)
 
+    # add_executable(test_test test_test.cpp)
+    # target_link_libraries(test_test NestedSampling)
+    # add_test(NAME test_test COMMAND test_test)
+    # target_link_libraries(test_test ${PYTHON_LIBRARIES} dl)
+    # target_link_libraries(test_test NestedSampling ${CLERI_LIBRARY} ${PCRE2_LIBRARY} dl)
+    
+    add_executable(test_NestedSampler test_NestedSampler.cpp)
+    target_link_libraries(test_NestedSampler NestedSampling)
+    add_test(NAME test_NestedSampler COMMAND test_NestedSampler)
+    target_link_libraries(test_NestedSampler ${PYTHON_LIBRARIES})
+    
     add_executable(test_StructureUtils test_StructureUtils.cpp)
     target_link_libraries(test_StructureUtils NestedSampling)
     add_test(NAME test_StructureUtils COMMAND test_StructureUtils)
     target_link_libraries(test_StructureUtils ${PYTHON_LIBRARIES})
+    
+    add_executable(test_StructureOutput test_StructureOutput.cpp)
+    target_link_libraries(test_StructureOutput NestedSampling)
+    add_test(NAME test_StructureOutput COMMAND test_StructureOutput)
+    target_link_libraries(test_StructureOutput ${PYTHON_LIBRARIES})
 
     add_executable(test_MCMoves test_MCMoves.cpp)
     target_link_libraries(test_MCMoves NestedSampling)

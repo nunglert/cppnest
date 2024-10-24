@@ -66,15 +66,30 @@ cmake_minimum_required(VERSION 3.12)
     #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
     #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
     # )
+    find_library(CLERI_LIBRARY NAMES cleri REQUIRED)
+    find_library(PCRE2_LIBRARY NAMES pcre2-8 REQUIRED)
+    if (CLERI_LIBRARY)
+        message(STATUS "Library found at: ${CLERI_LIBRARY}")
+    else()
+        message(FATAL_ERROR "Library ${CLERI_LIBRARY} not found!")
+    endif()
+
+    if (PCRE2_LIBRARY)
+        message(STATUS "Library found at: ${PCRE2_LIBRARY}")
+    else()
+        message(FATAL_ERROR "Library ${PCRE2_LIBRARY} not found!")
+    endif()
 
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
     include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
     
     include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
-    # include_directories(/usr/include)
+    include_directories(/usr/include)
 
+    find_path(CLERI_INCLUDE_DIRS cleri/cleri.h REQUIRED)
     include_directories(${CLERI_INCLUDE_DIRS})
+    # include_directories(${CLERI_INCLUDE_DIRS})
 
     find_package(PythonLibs REQUIRED)
     include_directories(${PYTHON_INCLUDE_DIRS})
