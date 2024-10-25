@@ -37,6 +37,11 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_NestedSampler COMMAND test_NestedSampler)
     target_link_libraries(test_NestedSampler ${PYTHON_LIBRARIES})
     
+    add_executable(test_WalkerInitialization test_WalkerInitialization.cpp)
+    target_link_libraries(test_WalkerInitialization NestedSampling)
+    add_test(NAME test_WalkerInitialization COMMAND test_WalkerInitialization)
+    target_link_libraries(test_WalkerInitialization ${PYTHON_LIBRARIES})
+    
     add_executable(test_StructureUtils test_StructureUtils.cpp)
     target_link_libraries(test_StructureUtils NestedSampling)
     add_test(NAME test_StructureUtils COMMAND test_StructureUtils)

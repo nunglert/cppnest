@@ -11,157 +11,121 @@
 
 
 
-// class StepsizeHandler {
-// public:
-//     int n_batch;
-//     int n_samples_per_move_type;
-//     double MC_adjust_step_factor;
-//     int adjust_step_interval;
-//     bool adjust_smart;
-//     bool throw_small_error;
-
-//     std::vector<double> move_min_rates;
-//     std::vector<double> move_max_rates;
-
-//     StepsizeHandler(
-//         int n_batch,
-//         int n_samples_per_move_type,
-//         double MC_adjust_step_factor,
-//         int adjust_step_interval,
-//         std::vector<double> move_min_rates,
-//         std::vector<double> move_max_rates,
-//         bool adjust_smart = false,
-//         bool throw_small_error = true
-//     )
-//     : n_batch(n_batch),
-//       n_samples_per_move_type(n_samples_per_move_type),
-//       MC_adjust_step_factor(MC_adjust_step_factor),
-//       adjust_step_interval(adjust_step_interval),
-//       move_min_rates(move_min_rates),
-//       move_max_rates(move_max_rates),
-//       adjust_smart(adjust_smart),
-//       throw_small_error(throw_small_error) {}
-
-//     std::tuple<bool, double> process_rate(
-//         double rate,
-//         double step_size,
-//         double min_rate,
-//         double max_rate,
-//         double adjust_step_factor,
-//         double max_step_size,
-//         double& rate_store,
-//         double& step_size_store
-//     ) {
-//         if (rate > min_rate && rate < max_rate) {
-//             return std::make_tuple(false, step_size);
-//         } else {
-//             if (rate_store != -1) { // skip this check the first time
-//                 if ((rate < min_rate && rate_store > max_rate) || 
-//                     (rate > max_rate && rate_store < min_rate)) {
-//                     double target = 0.5 * (min_rate + max_rate);
-//                     if (std::abs(rate - target) < std::abs(rate_store - target)) {
-//                         return std::make_tuple(false, step_size);
-//                     } else {
-//                         step_size = step_size_store;
-//                         rate = rate_store;
-//                         return std::make_tuple(false, step_size);
-//                     }
-//                 }
-//             }
-
-//             step_size_store = step_size;
-//             rate_store = rate;
-
-//             if (rate < min_rate) {
-//                 step_size *= adjust_step_factor * -1;
-//             } else if (rate >= max_rate) {
-//                 step_size *= adjust_step_factor;
-//             }
-
-//             if (step_size > max_step_size) {
-//                 step_size = max_step_size;
-//             }
-
-//             return std::make_tuple(true, step_size);
-//         }
-//     }
-
-//     void adjust_step_size(
-//         std::unique_ptr<StepDriverBase>> &step_driver,
-//         std::vector<double> step_size,
-//         std::vector<int> accept_rate
-//     ) {
-//         double rate_store;
-//         double step_size_store;
-
-//         for (size_t i = 0; i < step_drivers.size(); ++i) {
-//             bool continue_adjust;
-//             double new_step_size;
-
-//             std::tie(continue_adjust, new_step_size) = process_rate(
-//                 accept_rates[i] / double(n_samples_per_move_type),
-//                 step_sizes[i],
-//                 move_min_rates[i],
-//                 move_max_rates[i],
-//                 MC_adjust_step_factor,
-//                 step_drivers[i]->step_size_max,
-//                 rate_store[i],
-//                 step_size_store[i]
-//             );
-
-//             if (!continue_adjust) {
-//                 std::cout << "Step size is adjusted for move: " << i << std::endl;
-//             }
-
-//             step_sizes[i] = new_step_size;
-//         }
-//     }
-// };
-
-
-
 class StepsizeHandler {
-
 public:
-    int adjust_step_factor;
-
+    // Constructor with adjustment factor
     StepsizeHandler(
+        RNG& rng_engine,
         int adjust_step_factor
-    ) 
+    )
     : 
-    adjust_step_factor{adjust_step_factor}
+    rng_engine(rng_engine),
+    adjust_step_factor_(adjust_step_factor)
     {
-        
+
     }
 
-    // Function to register a new move (step driver)
-    void adjust(shared_ptr<StepDriverBase> move) {
+    // Function to adjust step size based on the acceptance rate
+    void adjust(std::shared_ptr<StepDriverBase> move, double acc_rate) {
+        // Get the current step size, min/max rates, and adjustment factor
+        // auto acc_rate = move->calculate_acceptance_rate();
+        move->reset_statistics();
+
+        double current_step_size = move->step_size;
+        double min_rate = move->min_rate;
+        double max_rate = move->max_rate;
+
+        // int it = 0;
+        // while (true) {
+        //     if (it > max_iterations) {
+        //         throw runtime_error("Exceeded max_iterations!");
+        //     }
+        // Adjust the step size if the acceptance rate is outside the desired range
+        if (acc_rate < min_rate) {
+            // Decrease step size
+            current_step_size /= adjust_step_factor_;
+        } else if (acc_rate > max_rate) {
+            // Increase step size
+            current_step_size *= adjust_step_factor_;
+        } else {
+            // If the acceptance rate is within the range, no adjustment needed
+            return;
+        }
+
+        // Ensure step size doesn't exceed the max allowable size
+        if (current_step_size > move->step_size_max) {
+            current_step_size = move->step_size_max;
+        }
         
+        if (current_step_size < min_threshold) {
+            throw runtime_error("Stepsize below " + to_string(min_threshold));
+        }
+        
+
+        // Update the step size in the StepDriverBase object
+        move->step_size = current_step_size;
+
+        cout << "Adjusted " << move->name << " to " << move->step_size << endl;
+        //     it ++;
+        // }
     }
 
+    // Full auto-adjust function
+    void full_auto_adjust(std::vector<WalkerConfig>& walkers, const std::vector<std::shared_ptr<StepDriverBase>>& moves) {
+        int iteration = 0;
+
+        while (iteration < max_iterations_) {
+            for (const auto& move : moves) {
+                double total_accepted = 0;
+                double total_tried = 0;
+
+                // Test on a subset of walker configurations
+                for (int i = 0; i < n_samples_per_move_type_; ++i) {
+                    int walker_index = rng_engine.random_int(0, walkers.size() - 1);
+                    WalkerConfig temp_walker = walkers[walker_index];
+
+                    // Perform the move and collect acceptance statistics
+                    int accepted = move->run(temp_walker, move->step_size, std::numeric_limits<double>::max());
+                    total_accepted += accepted;
+                    total_tried += move->get_tried_steps();
+                }
+
+                // Compute the acceptance rate
+                double acceptance_rate = (total_tried > 0) ? (total_accepted / total_tried) : 0.0;
+
+                // Adjust the step size based on the collected acceptance rate
+                adjust(move, acceptance_rate);
+            }
+
+            // Increment iteration count
+            iteration++;
+        }
+    }
+
+private:
+    RNG& rng_engine;
+    int max_iterations_ = 50;
+    double min_threshold = 1.e-12;
+    int adjust_step_factor_; // Factor to adjust step size (e.g., 2 would mean doubling or halving)
+    int n_samples_per_move_type_ = 10;
 };
 
-
 class MCMCHandler {
-
 public:
     vector<shared_ptr<StepDriverBase>> step_drivers;
+    RNG& rng_engine;
     int walklength;
-    vector<double> probabilities;  // Probabilities based on n_calls
-    vector<double> stepsizes;      // Stepsizes for each step driver
-    vector<double> acc_steps;      // Stepsizes for each step driver
-    vector<double> tried_steps;      // Stepsizes for each step driver
-    RNG& rng_engine;               // Random number generator
 
     MCMCHandler(
-        int walklength,
-        RNG& rng_engine
+        RNG& rng_engine,
+        int walklength
     ) 
     : 
-    step_drivers{step_drivers},
-    walklength{walklength},
-    rng_engine{rng_engine}  // Pass RNG engine to constructor
+    step_drivers(),
+    rng_engine(rng_engine),
+    walklength(walklength)
     {
+
     }
 
     // Function to register a new move (step driver)
@@ -169,7 +133,7 @@ public:
         step_drivers.push_back(std::move(move));
     }
 
-    // Initialize function to compute probabilities and collect stepsizes
+    // Initialize function to compute probabilities
     void initialize() {
         double total_n_calls = 0.0;
 
@@ -178,50 +142,76 @@ public:
             total_n_calls += driver->n_calls;
         }
 
-        // Now, compute the probabilities and collect stepsizes
+        // Now, compute the probabilities for each driver
         for (const auto& driver : step_drivers) {
-            double prob = driver->n_calls / total_n_calls;  // Probability
-            probabilities.push_back(prob);                 // Store probability
-            stepsizes.push_back(driver->step_size);         // Collect step size
-            acc_steps.push_back(0);
-            tried_steps.push_back(0);
+            probabilities.push_back(driver->n_calls / total_n_calls);
         }
-    }
-
-    void reset_statistics() {
-        fill(acc_steps.begin(), acc_steps.end(), 0);
-        fill(tried_steps.begin(), tried_steps.end(), 0);
     }
 
     // Function to perform the random walk
     void perform_random_walk(WalkerConfig& walker, double Emax) {
         for (int step = 0; step < walklength; ++step) {
-            // Select a random step driver based on the probabilities
             int selected_driver = select_step();
+            auto& driver = step_drivers[selected_driver];
 
             // Run the selected step driver
-            auto accepted = step_drivers[selected_driver]->run(walker, stepsizes[selected_driver], Emax);
-            auto tried = step_drivers[selected_driver]->tries_per_call;
-            acc_steps[selected_driver] += accepted;
-            tried_steps[selected_driver] += tried;
-            cout << selected_driver << ", acc/tried: " << accepted << "/"  << tried << " - " << acc_steps[selected_driver]/tried_steps[selected_driver] << endl;
+            driver->run(walker, driver->step_size, Emax);
         }
     }
 
+    const std::vector<std::shared_ptr<StepDriverBase>>& get_moves() const {
+        return step_drivers;
+    }
+
+    // Print acceptance rates for all registered step types
+    // void print_acc_rates() const {
+    //     std::cout << "Acceptance Rates for Step Types:" << std::endl;
+    //     std::cout << std::fixed << std::setprecision(2);
+
+    //     for (const auto& driver : step_drivers) {
+    //         double acc_rate = driver->calculate_acceptance_rate() * 100.0; // Convert to percentage
+    //         std::cout << "Step Type: " << driver->name
+    //                   << " - Acceptance Rate: " << acc_rate << "%" << std::endl;
+    //     }
+    // }
+
+     void print_acc_rates() const {
+        const int column_width = 15; // Set column width for alignment
+
+        // Print the names of the step types
+        std::cout << "Step Types: ";
+        for (const auto& driver : step_drivers) {
+            std::cout << std::setw(column_width) << driver->get_name();
+        }
+        std::cout << std::endl;
+
+        // Print the acceptance rates
+        std::cout << "Acc. Rates: ";
+        std::cout << std::fixed << std::setprecision(4);
+
+        for (const auto& driver : step_drivers) {
+            double acc_rate = driver->calculate_acceptance_rate(); // No conversion to percentage
+            std::cout << std::setw(column_width) << acc_rate;
+        }
+        std::cout << std::endl;
+    }
+
 private:
+    std::vector<double> probabilities;
+
     // Helper function to select a step driver based on the calculated probabilities
     int select_step() {
-        double rand_num = rng_engine.random_float();  // Generate a random number between 0 and 1
+        double rand_num = rng_engine.random_float();
         double cumulative_prob = 0.0;
 
         for (size_t i = 0; i < probabilities.size(); ++i) {
             cumulative_prob += probabilities[i];
             if (rand_num <= cumulative_prob) {
-                return i;  // Return the index of the selected step driver
+                return i;
             }
         }
 
-        return probabilities.size() - 1;  // Default to the last driver in case of rounding errors
+        return probabilities.size() - 1;
     }
 };
 

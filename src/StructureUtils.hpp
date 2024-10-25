@@ -70,6 +70,7 @@ public:
     Eigen::MatrixXd positions;
     Eigen::Matrix3d cell;
     double energy;
+    double volume = 0.;
 
     WalkerConfig(const MatrixXd& pos, const Matrix3d& cell, double en)
         : positions(pos), cell(cell), energy(en) {
@@ -85,7 +86,6 @@ public:
     // Copy assignment constructor
     WalkerConfig& operator=(const WalkerConfig& other) {
         // Check for self-assignment (a = a)
-        cout << "walker copy assignment constructor called" << endl;
         if (this == &other) {
             return *this;  // Return *this to allow chained assignments
         }

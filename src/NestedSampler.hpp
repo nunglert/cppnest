@@ -12,6 +12,7 @@
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
 #include "MCMoves.hpp"
+#include "WalkerInitialization.hpp"
 
 class NestedSampler {
 private:
@@ -20,6 +21,7 @@ private:
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     MCMCHandler mcmc_handler_;                   // MCMC handler
     StepsizeHandler stepsize_handler_;           // Step size handler
+    InitializeWalkers walker_initializer_;       // Walker initializer
 
     std::vector<WalkerConfig> walkers_;          // List of walkers (configurations)
     std::vector<double> walker_energies_;        // Energies of walkers
@@ -30,6 +32,8 @@ private:
     double emax_;                                // Maximum energy in the current iteration
     int iterations_ = 0;                         // Iteration counter
     int adjust_stepsize_interval_ = 100;         // Interval to adjust stepsizes
+    int monitor_accrates_interval_ = 10;         // Interval to adjust stepsizes
+    double min_distance_;
 
 public:
     // Constructor for NestedSampler
@@ -39,20 +43,19 @@ public:
         double pressure,                    // For JaglaModel
         int step_adjust_factor,             // For StepsizeHandler
         unsigned int rng_seed,              // For RNG
-
         double min_volume_per_atom,
         double max_volume_per_atom,
         int n_atoms,
-
-
+        double min_distance,                // Minimum allowed distance between atoms
         // VolumeStepDriver parameters
+        double volume_ncalls,
         double volume_step_size,
         double volume_step_size_max,
         double volume_min_rate,
         double volume_max_rate,
         bool volume_flat_V_prior,
-
         // SweepStepDriver parameters
+        double sweep_ncalls,
         double sweep_step_size,
         double sweep_step_size_max,
         double sweep_min_rate,
@@ -61,14 +64,16 @@ public:
         : rng_(std::make_shared<RNG>(rng_seed)),
           jagla_model_(std::make_shared<JaglaModel>(pressure)),
           structure_output_(std::make_shared<StructureOutput>(output_filename)),
-          mcmc_handler_(walklength, *rng_),
-          stepsize_handler_(step_adjust_factor),
-          n_atoms(n_atoms)
+          mcmc_handler_(*rng_, walklength),
+          stepsize_handler_(*rng_, step_adjust_factor),
+          walker_initializer_(*rng_, max_volume_per_atom, min_distance),
+          n_atoms(n_atoms),
+          min_distance_(min_distance)
     {
         // Initialize VolumeStepDriver
         auto volume_step = std::make_shared<VolumeStepDriver>(
             jagla_model_,                  // Interaction model
-            1,                             // Number of calls (default to 1, you can adjust as needed)
+            volume_ncalls,
             volume_step_size,
             volume_step_size_max,
             volume_min_rate,
@@ -82,7 +87,7 @@ public:
         // Initialize SweepStepDriver
         auto sweep_step = std::make_shared<SweepStepDriver>(
             jagla_model_,                  // Interaction model
-            1,                             // Number of calls (default to 1, you can adjust as needed)
+            sweep_ncalls,
             sweep_step_size,
             sweep_step_size_max,
             sweep_min_rate,
@@ -94,27 +99,31 @@ public:
         // Register steps with MCMCHandler
         mcmc_handler_.register_move(volume_step);
         mcmc_handler_.register_move(sweep_step);
+        mcmc_handler_.initialize();
 
         // Initialize the random walker configurations
         walkers_.clear();
         walker_energies_.clear();
     }
 
-    // Method to initialize walkers
-    void initializeWalkers(
-        int n_walkers, 
-        const Eigen::MatrixXd& initial_positions, 
-        const Eigen::Matrix3d& initial_cell
-    ) {
+    // Method to initialize walkers using InitializeWalkers
+    void initializeWalkers(int n_walkers) {
         walkers_.clear();
         walker_energies_.clear();
 
-        Eigen::DiagonalMatrix<double, 3> intial_cell(1., 1., 1.);
+        Eigen::MatrixXd positions;
+        Eigen::Matrix3d cell;
+
+        // Use InitializeWalkers to set up the initial cell and positions
+        if (!walker_initializer_.initialize(n_atoms, positions, cell)) {
+            throw std::runtime_error("Failed to initialize walkers.");
+        }
 
         // Initialize random walkers
         for (int i = 0; i < n_walkers; ++i) {
-            double energy = evaluateEnergy(initial_positions, initial_cell);
-            WalkerConfig walker(initial_positions, initial_cell, energy);
+            double energy = evaluateEnergy(positions, cell);
+            if (isinf(energy)) throw runtime_error("Inf energy in initialization!");
+            WalkerConfig walker(positions, cell, energy);
             walkers_.push_back(walker);
             walker_energies_.push_back(energy);
         }
@@ -134,14 +143,12 @@ public:
         samples_.push_back(walkers_[worst_index]);
         sample_energies_.push_back(worst_energy);
 
+        // Save the worst walker to the output file
+        structure_output_->saveWalkerConfig(walkers_[worst_index]);
+
         // Clone another walker to replace the worst one
         int clone_index = rng_->random_int(0, walkers_.size() - 1);
         WalkerConfig walker_to_walk = walkers_[clone_index];
-
-        // Adjust stepsizes if necessary
-        if (iterations_ % adjust_stepsize_interval_ == 0) {
-            adjustStepSizes();
-        }
 
         // Perform the random walk
         mcmc_handler_.perform_random_walk(walker_to_walk, worst_energy);
@@ -149,6 +156,14 @@ public:
         // Replace the worst walker with the modified walker
         walkers_[worst_index] = walker_to_walk;
         walker_energies_[worst_index] = walker_to_walk.energy;
+
+        if (iterations_ % monitor_accrates_interval_ == 0) {
+            mcmc_handler_.print_acc_rates();
+        }
+        // Adjust stepsizes if necessary
+        if (iterations_ % adjust_stepsize_interval_ == 0) {
+            adjustStepSizes();
+        }
 
         // Update Emax
         emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
@@ -159,9 +174,13 @@ public:
 
     // Function to adjust stepsizes based on acceptance rates
     void adjustStepSizes() {
-        // Adjust stepsizes for volume and atom moves
         std::cout << "... Adjusting stepsizes" << std::endl;
-        mcmc_handler_.initialize();
+
+        // Loop through all registered moves and adjust their step sizes
+        for (const auto& move : mcmc_handler_.get_moves()) {
+            auto acc_rate = move->calculate_acceptance_rate();
+            stepsize_handler_.adjust(move, acc_rate);
+        }
     }
 
     // Check if convergence is achieved
@@ -180,6 +199,8 @@ public:
 
     // Run the nested sampling process
     void run(int max_iterations) {
+        initializeWalkers(n_atoms); // Ensure walkers are initialized before starting
+
         for (int i = 0; i < max_iterations; ++i) {
             nsIteration();
 
@@ -197,6 +218,14 @@ public:
         WalkerConfig walker(positions, cell, 0.0);
         jagla_model_->eval_energy(walker);
         return walker.energy;
+    }
+
+    const std::vector<WalkerConfig>& get_samples() const {
+        return samples_;
+    }
+
+    const std::vector<WalkerConfig>& get_walkers() const {
+        return walkers_;
     }
 };
 

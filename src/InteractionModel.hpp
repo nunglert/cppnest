@@ -32,7 +32,8 @@ public:
     void eval_energy(WalkerConfig &walker) {
         double energy = 0;
         if (pressure > 0) {
-            energy += pressure * get_volume(walker.cell);
+            walker.volume = get_volume(walker.cell);
+            energy += pressure * walker.volume;
         }
         energy += eval_potential_energy(walker);
         walker.energy = energy;

@@ -17,6 +17,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(StructureUtils INTERFACE)
     target_include_directories(StructureUtils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
+    add_library(WalkerInitialization INTERFACE)
+    target_include_directories(WalkerInitialization INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
     add_library(StructureOutput INTERFACE)
     target_include_directories(StructureOutput INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 

@@ -41,6 +41,11 @@ public:
         return Vector3d(random_normal(), random_normal(), random_normal());
     }
 
+    template <typename T>
+    void shuffle(T& grid) {
+        std::shuffle(grid.begin(), grid.end(), rng_engine);
+    }
+
 private:
     std::mt19937 rng_engine;  // The Mersenne Twister RNG engine
 };
