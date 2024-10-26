@@ -50,6 +50,9 @@ cmake_minimum_required(VERSION 3.12)
     add_executable(run run.cpp)
     target_link_libraries(run ReplicaExchange Threads::Threads)
 
+    add_executable(run_jagla run_jagla.cpp)
+    target_link_libraries(run NestedSampler Threads::Threads)
+
 # tests
 
     # add_executable(testA Widget.testA.cpp)

@@ -6,20 +6,84 @@
 #include <vector>
 #include <Eigen/Dense>
 #include <optional>
+#include <string>
+#include <stdexcept>
+#include <iomanip>
 #include "StructureUtils.hpp"
+
+class EnergiesFileHandler {
+public:
+    // Constructor with file name and header variables
+    EnergiesFileHandler(
+        const std::string& filename,
+        int n_walkers,
+        int n_cull,
+        int n_atoms,
+        bool flat_V_prior
+    )
+        : filename_(filename),
+          file_(filename, std::ios::out)
+    {
+        if (!file_.is_open()) {
+            throw std::runtime_error("Failed to open file: " + filename_);
+        }
+
+        // Write the header line to the file
+        file_ << n_walkers
+              << " " << n_cull
+              << " " << (n_atoms * 3)
+              << " " << (flat_V_prior ? "true" : "false")
+              << " " << n_atoms
+              << endl;
+
+        file_.flush(); // Ensure the header is written immediately
+    }
+
+    // Destructor to close the file
+    ~EnergiesFileHandler() {
+        if (file_.is_open()) {
+            file_.close();
+        }
+    }
+
+    // Function to write a line of data (iteration index, sample energy, sample volume)
+    void writeIterationData(int iteration_index, double sample_energy, double sample_volume) {
+        if (!file_.is_open()) {
+            throw std::runtime_error("File not open: " + filename_);
+        }
+
+        // Write the iteration data to the file with fixed-width formatting
+        file_ << std::left << std::setw(15) << iteration_index
+              << std::setw(20) << std::fixed << std::setprecision(12) << sample_energy
+              << std::setw(20) << sample_volume << "\n";
+        file_.flush(); // Flush to ensure data is written immediately
+    }
+
+private:
+    std::string filename_;
+    std::ofstream file_;
+};
 
 class StructureOutput {
 public:
     // Constructor
-    StructureOutput(const std::string& filename) : filename_(filename) {}
+    StructureOutput(const std::string& filename) : filename_(filename) {
+        // Open the file in overwrite mode to clear previous content
+        std::ofstream file(filename_, std::ios::trunc);
+        if (!file.is_open()) {
+            std::cerr << "Error opening file for writing: " << filename_ << std::endl;
+        }
+        file.close();
+    }
 
     // Save a configuration to the file
     void saveConfiguration(
         const Eigen::MatrixXd& positions,
         const Eigen::Matrix3d& cell,
         double energy,
-        const std::optional<Eigen::VectorXd>scalars = std::nullopt,
-        const std::optional<Eigen::MatrixXd>other_matrices = std::nullopt
+        const std::optional<Eigen::VectorXd> scalars = std::nullopt,
+        const std::optional<Eigen::MatrixXd> other_matrices = std::nullopt,
+        const std::optional<std::string> filename = std::nullopt
     );
 
     // Load a configuration from the file
@@ -32,24 +96,28 @@ public:
     );
 
     // Save WalkerConfig to the file using saveConfiguration
-    void saveWalkerConfig(const WalkerConfig& walker);
+    void saveWalkerConfig(const WalkerConfig& walker, const std::optional<std::string> filename = std::nullopt);
 
 private:
     std::string filename_;
 };
 
 
-// Save a configuration to the file
 void StructureOutput::saveConfiguration(
     const Eigen::MatrixXd& positions,
     const Eigen::Matrix3d& cell,
     double energy,
-    const std::optional<Eigen::VectorXd>scalars,
-    const std::optional<Eigen::MatrixXd>other_matrices
+    const std::optional<Eigen::VectorXd> scalars,
+    const std::optional<Eigen::MatrixXd> other_matrices,
+    const std::optional<std::string> filename
 ) {
-    std::ofstream file(filename_);
+    // Determine the file to use
+    const std::string& file_to_use = filename.value_or(filename_);
+
+    // Open the file in append mode
+    std::ofstream file(file_to_use, std::ios::app);
     if (!file.is_open()) {
-        std::cerr << "Error opening file for writing: " << filename_ << std::endl;
+        std::cerr << "Error opening file for appending: " << file_to_use << std::endl;
         return;
     }
 
@@ -82,6 +150,7 @@ void StructureOutput::saveConfiguration(
 
     file.close();
 }
+
 
 // Load a configuration from the file
 bool StructureOutput::loadConfiguration(
@@ -155,9 +224,9 @@ bool StructureOutput::loadConfiguration(
 }
 
 // Implementation of saveWalkerConfig
-void StructureOutput::saveWalkerConfig(const WalkerConfig& walker) {
-    // Use the existing saveConfiguration function
-    saveConfiguration(walker.positions, walker.cell, walker.energy);
+void StructureOutput::saveWalkerConfig(const WalkerConfig& walker, const std::optional<std::string> filename) {
+    // Use the existing saveConfiguration function with the optional filename
+    saveConfiguration(walker.positions, walker.cell, walker.energy, std::nullopt, std::nullopt, filename);
 }
 
 #endif // STRUCTURE_OUTPUT_HPP

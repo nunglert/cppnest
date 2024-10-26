@@ -12,18 +12,10 @@ void testInitializeWalkers() {
     // Create the initializer object
     InitializeWalkers initializer(rng_engine, max_volume_per_atom, min_distance);
 
-    // Define the containers for the positions and cell matrix
-    Eigen::MatrixXd positions;
-    Eigen::Matrix3d cell;
-
     // Run the initialization
-    bool success = initializer.initialize(n_atoms, positions, cell);
-
-    // Check if initialization was successful
-    if (!success) {
-        std::cerr << "Test failed: Initialization was not successful." << std::endl;
-        return;
-    }
+    auto walker = initializer.generate_walker(n_atoms);
+    auto positions = walker.positions;
+    auto cell = walker.cell;
 
     // Output the initialized cell and positions
     std::cout << "Test passed: Initialization successful!" << std::endl;

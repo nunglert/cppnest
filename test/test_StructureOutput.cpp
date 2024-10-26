@@ -2,6 +2,54 @@
 #include <Eigen/Dense>
 #include "StructureOutput.hpp"
 
+
+// Function to verify if the file content matches expectations
+void verifyFileContent(const std::string& filename, int expected_lines) {
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open file: " + filename);
+    }
+
+    std::string line;
+    int line_count = 0;
+    while (std::getline(file, line)) {
+        line_count++;
+        std::cout << line << std::endl; // Display the file content for verification
+    }
+
+    file.close();
+
+    // Check if the file has the expected number of lines (header + iteration data)
+    assert(line_count == expected_lines);
+    std::cout << "File content verification passed!" << std::endl;
+}
+
+void testEnergiesFileHandler() {
+    // Define test parameters
+    std::string test_filename = "test_output_data.txt";
+    int n_walkers = 50;
+    int n_cull = 5;
+    int n_atoms = 20;
+    bool flat_V_prior = false;
+    int n_iterations = 5; // Number of iterations to simulate
+
+    // Initialize the output handler with the test parameters
+    EnergiesFileHandler output_handler(test_filename, n_walkers, n_cull, n_atoms, flat_V_prior);
+
+    // Simulate iterations and write data
+    for (int iteration = 0; iteration < n_iterations; ++iteration) {
+        double sample_energy = 100.0 - iteration * 0.5;  // Example energy value
+        double sample_volume = 50.0 + iteration * 0.2;   // Example volume value
+
+        // Write iteration data to file
+        output_handler.writeIterationData(iteration, sample_energy, sample_volume);
+    }
+
+    // Verify that the file contains the expected content
+    int expected_lines = 2 + n_iterations; // Header line + column header + iteration lines
+    verifyFileContent(test_filename, expected_lines);
+}
+
 void testSaveAndLoad() {
     // Create some test data
     Eigen::MatrixXd positions(3, 3);
@@ -67,7 +115,7 @@ void testSaveWalker() {
     double energy = 42.0;
 
     // Create a WalkerConfig object
-    WalkerConfig walker(positions, cell, energy);
+    WalkerConfig walker(positions, cell);
 
     // Create a StructureOutput object with a test filename
     StructureOutput structure_output("test_output.txt");
@@ -95,6 +143,8 @@ void testSaveWalker() {
 }
 
 int main() {
+    testEnergiesFileHandler();
+
     testSaveAndLoad();
 
     testSaveWalker();

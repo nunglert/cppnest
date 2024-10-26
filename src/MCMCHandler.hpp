@@ -35,11 +35,6 @@ public:
         double min_rate = move->min_rate;
         double max_rate = move->max_rate;
 
-        // int it = 0;
-        // while (true) {
-        //     if (it > max_iterations) {
-        //         throw runtime_error("Exceeded max_iterations!");
-        //     }
         // Adjust the step size if the acceptance rate is outside the desired range
         if (acc_rate < min_rate) {
             // Decrease step size
@@ -61,41 +56,49 @@ public:
             throw runtime_error("Stepsize below " + to_string(min_threshold));
         }
         
-
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
         cout << "Adjusted " << move->name << " to " << move->step_size << endl;
-        //     it ++;
-        // }
     }
 
     // Full auto-adjust function
-    void full_auto_adjust(std::vector<WalkerConfig>& walkers, const std::vector<std::shared_ptr<StepDriverBase>>& moves) {
+    void full_auto_adjust(
+        shared_ptr<StepDriverBase> step_driver,
+        vector<WalkerConfig>& walkers,
+        double Emax_of_step
+    ) {
         int iteration = 0;
 
-        while (iteration < max_iterations_) {
-            for (const auto& move : moves) {
-                double total_accepted = 0;
-                double total_tried = 0;
-
-                // Test on a subset of walker configurations
-                for (int i = 0; i < n_samples_per_move_type_; ++i) {
-                    int walker_index = rng_engine.random_int(0, walkers.size() - 1);
-                    WalkerConfig temp_walker = walkers[walker_index];
-
-                    // Perform the move and collect acceptance statistics
-                    int accepted = move->run(temp_walker, move->step_size, std::numeric_limits<double>::max());
-                    total_accepted += accepted;
-                    total_tried += move->get_tried_steps();
-                }
-
-                // Compute the acceptance rate
-                double acceptance_rate = (total_tried > 0) ? (total_accepted / total_tried) : 0.0;
-
-                // Adjust the step size based on the collected acceptance rate
-                adjust(move, acceptance_rate);
+        while (true) {
+            if (iteration > max_iterations_) {
+                throw runtime_error("Exceeded max_iterations!");
             }
+            if (step_driver->step_size >= step_driver->step_size_max) break;
+            double total_accepted = 0;
+            double total_tried = 0;
+
+            // Test on a subset of walker configurations
+            for (int i = 0; i < n_samples_per_move_type_; ++i) {
+                int walker_index = rng_engine.random_int(0, walkers.size() - 1);
+                WalkerConfig temp_walker = walkers[walker_index];
+
+                // Perform the move and collect acceptance statistics
+                int accepted = step_driver->run(
+                    temp_walker, 
+                    step_driver->step_size, 
+                    Emax_of_step
+                );
+                total_accepted += accepted;
+                total_tried += step_driver->tries_per_call;
+            }
+
+
+            // Compute the acceptance rate
+            double acceptance_rate = (total_tried > 0) ? (total_accepted / total_tried) : 0.0;
+
+            // Adjust the step size based on the collected acceptance rate
+            adjust(step_driver, acceptance_rate);
 
             // Increment iteration count
             iteration++;
@@ -149,14 +152,19 @@ public:
     }
 
     // Function to perform the random walk
-    void perform_random_walk(WalkerConfig& walker, double Emax) {
+    bool perform_random_walk(WalkerConfig& walker, double Emax) {
         for (int step = 0; step < walklength; ++step) {
             int selected_driver = select_step();
             auto& driver = step_drivers[selected_driver];
 
             // Run the selected step driver
             driver->run(walker, driver->step_size, Emax);
+
+            if (isinf(walker.energy)) {
+                return false;
+            }
         }
+        return true;
     }
 
     const std::vector<std::shared_ptr<StepDriverBase>>& get_moves() const {

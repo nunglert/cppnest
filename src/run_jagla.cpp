@@ -1,0 +1,230 @@
+#include <iostream>
+#include <string>
+#include <argparse.hpp> // Include the Argparse header
+#include "NestedSampler.hpp"
+#include "RNG.hpp"
+#include <valgrind/callgrind.h>
+
+// Function to print parsed arguments
+void printAllArguments(const argparse::ArgumentParser& program, const std::vector<std::string>& argument_names) {
+    std::cout << "Parsed Parameters:" << std::endl;
+    std::cout << "------------------" << std::endl;
+
+    for (const auto& arg_name : argument_names) {
+        try {
+            // Get the argument as a string representation
+            std::string value = program.present(arg_name)
+                                ? program.get<std::string>(arg_name)
+                                : "Not provided";
+            std::cout << std::left << std::setw(25) << arg_name << ": " << value << std::endl;
+        } catch (const std::exception& e) {
+            std::cerr << "Error reading argument " << arg_name << ": " << e.what() << std::endl;
+        }
+    }
+
+    std::cout << "------------------" << std::endl;
+}
+
+
+int main(int argc, char* argv[]) {
+    // Initialize argument parser
+    argparse::ArgumentParser program("NestedSampler Runner");
+
+    // Define command-line arguments
+    program.add_argument("--traj_file")
+        .help("Output filename for trajectory file")
+        .default_value(std::string("ns.traj"))
+        .required();
+
+    // Define command-line arguments
+    program.add_argument("--energies_file")
+        .help("Output filename for energies file")
+        .default_value(std::string("ns.energies"))
+        .required();
+
+    program.add_argument("--walklength")
+        .help("Length of the random walk")
+        .default_value(100)
+        .scan<'i', int>();
+
+    program.add_argument("--pressure")
+        .help("Pressure for JaglaModel")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--step_adjust_factor")
+        .help("Step size adjustment factor")
+        .default_value(2)
+        .scan<'i', int>();
+
+    program.add_argument("--rng_seed")
+        .help("Random number generator seed")
+        .default_value(static_cast<unsigned int>(42))
+        .scan<'i', unsigned int>();
+
+    program.add_argument("--min_volume_per_atom")
+        .help("Minimum volume per atom")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    program.add_argument("--max_volume_per_atom")
+        .help("Maximum volume per atom")
+        .default_value(100.0)
+        .scan<'g', double>();
+
+    program.add_argument("--n_walkers")
+        .help("Number of walkers in the simulation")
+        .default_value(100)
+        .scan<'i', int>();
+
+    program.add_argument("--n_atoms")
+        .help("Number of atoms in the simulation")
+        .default_value(64)
+        .scan<'i', int>();
+
+    program.add_argument("--min_distance")
+        .help("Minimum distance between atoms")
+        .default_value(1.5)
+        .scan<'g', double>();
+
+    // Parameters specific to VolumeStepDriver
+    program.add_argument("--volume_ncalls")
+        .help("Number of calls for volume adjustment")
+        .default_value(10.0)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_step_size")
+        .help("Step size for volume adjustment")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_step_size_max")
+        .help("Maximum step size for volume adjustment")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_min_rate")
+        .help("Minimum acceptance rate for volume adjustment")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_max_rate")
+        .help("Maximum acceptance rate for volume adjustment")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_flat_V_prior")
+        .help("Flat volume prior for volume adjustment")
+        .default_value(false)
+        .implicit_value(true);
+
+    // Parameters specific to SweepStepDriver
+    program.add_argument("--sweep_ncalls")
+        .help("Number of calls for atomic sweep")
+        .default_value(10.0)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_step_size")
+        .help("Step size for atomic sweep")
+        .default_value(0.1)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_step_size_max")
+        .help("Maximum step size for atomic sweep")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_min_rate")
+        .help("Minimum acceptance rate for atomic sweep")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_max_rate")
+        .help("Maximum acceptance rate for atomic sweep")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    program.add_argument("--n_iterations")
+        .help("Maximum number of iterations for nested sampling")
+        .default_value(500)
+        .scan<'i', int>();
+
+    try {
+        // Parse the arguments
+        program.parse_args(argc, argv);
+    }
+    catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+
+    // Extract arguments
+    std::string traj_file = program.get<std::string>("--traj_file");
+    std::string energies_file = program.get<std::string>("--energies_file");
+    int walklength = program.get<int>("--walklength");
+    double pressure = program.get<double>("--pressure");
+    int step_adjust_factor = program.get<int>("--step_adjust_factor");
+    unsigned int rng_seed = program.get<unsigned int>("--rng_seed");
+    double min_volume_per_atom = program.get<double>("--min_volume_per_atom");
+    double max_volume_per_atom = program.get<double>("--max_volume_per_atom");
+    int n_walkers = program.get<int>("--n_walkers");
+    int n_atoms = program.get<int>("--n_atoms");
+    double min_distance = program.get<double>("--min_distance");
+
+    // VolumeStepDriver parameters
+    double volume_ncalls = program.get<double>("--volume_ncalls");
+    double volume_step_size = program.get<double>("--volume_step_size");
+    double volume_step_size_max = program.get<double>("--volume_step_size_max");
+    double volume_min_rate = program.get<double>("--volume_min_rate");
+    double volume_max_rate = program.get<double>("--volume_max_rate");
+    bool volume_flat_V_prior = program.get<bool>("--volume_flat_V_prior");
+
+    // SweepStepDriver parameters
+    double sweep_ncalls = program.get<double>("--sweep_ncalls");
+    double sweep_step_size = program.get<double>("--sweep_step_size");
+    double sweep_step_size_max = program.get<double>("--sweep_step_size_max");
+    double sweep_min_rate = program.get<double>("--sweep_min_rate");
+    double sweep_max_rate = program.get<double>("--sweep_max_rate");
+
+    int n_iterations = program.get<int>("--n_iterations");
+
+    // Initialize NestedSampler with parsed arguments
+    try {
+        NestedSampler sampler(
+            traj_file,
+            energies_file,
+            walklength,
+            pressure,
+            step_adjust_factor,
+            rng_seed,
+            min_volume_per_atom,
+            max_volume_per_atom,
+            n_walkers,
+            n_atoms,
+            min_distance,
+            volume_ncalls,
+            volume_step_size,
+            volume_step_size_max,
+            volume_min_rate,
+            volume_max_rate,
+            volume_flat_V_prior,
+            sweep_ncalls,
+            sweep_step_size,
+            sweep_step_size_max,
+            sweep_min_rate,
+            sweep_max_rate
+        );
+
+        // Run the nested sampling process
+        CALLGRIND_START_INSTRUMENTATION;
+        sampler.run(n_iterations);
+        CALLGRIND_STOP_INSTRUMENTATION;
+    }
+    catch (const std::exception& e) {
+        std::cerr << "Error initializing NestedSampler: " << e.what() << std::endl;
+        return 1;
+    }
+
+    std::cout << "Nested sampling completed successfully!" << std::endl;
+    return 0;
+}

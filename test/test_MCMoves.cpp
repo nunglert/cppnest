@@ -26,7 +26,7 @@ const Eigen::DiagonalMatrix<double, 3> positions(2., 1., 1.);
 void test_volume_step() {
 
     auto ex = JaglaExampleConfig();
-    WalkerConfig walker(ex.positions, ex.cell, 10.);
+    WalkerConfig walker(ex.positions, ex.cell);
 
     [[maybe_unused]] auto old_cell = walker.cell;
     
@@ -72,7 +72,7 @@ void test_volume_step() {
 
 void test_atom_sweep_step() {
     auto ex = JaglaExampleConfig();
-    WalkerConfig walker(ex.positions, ex.cell, 10.);
+    WalkerConfig walker(ex.positions, ex.cell);
     [[maybe_unused]] auto old_cell = walker.cell;
     
     auto rng_engine = RNG(0);

@@ -7,6 +7,7 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include "RNG.hpp"
+#include "StructureUtils.hpp"
 
 
 Eigen::MatrixXd fractionalToCartesian(const Eigen::MatrixXd& fractional_positions, const Eigen::Matrix3d& cell) {
@@ -26,21 +27,15 @@ public:
         }
 
     // Function to initialize the positions and cell for the simulation box
-    bool initialize(int n_atoms, Eigen::MatrixXd& positions, Eigen::Matrix3d& cell) {
+    WalkerConfig generate_walker(int n_atoms) {
         // Calculate the cell volume and determine the cell dimensions
-        double cell_volume = max_volume_per_atom_ * n_atoms;
+        double cell_volume = max_volume_per_atom_ * n_atoms / 2;
         double cell_length = std::cbrt(cell_volume); // Assume a cubic cell for simplicity
-        cell = Eigen::Matrix3d::Identity() * cell_length; // Create a diagonal cell with equal sides
+        auto cell = Eigen::Matrix3d::Identity() * cell_length; // Create a diagonal cell with equal sides
 
-        // Generate positions on a grid
-        try {
-            positions = generateGridSimulationBox(cell, n_atoms, min_distance_);
-        } catch (const std::runtime_error& e) {
-            std::cerr << "Initialization failed: " << e.what() << std::endl;
-            return false;
-        }
+        auto positions = generateGridSimulationBox(cell, n_atoms, min_distance_);
 
-        return true;
+        return WalkerConfig(positions, cell);
     }
 
 private:

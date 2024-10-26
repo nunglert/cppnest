@@ -190,11 +190,15 @@ public:
     // Overridden run method to perform the volume step
     int run(WalkerConfig& walker, double step_size, double Emax) override {
         auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
+        if (p_accept < rng_engine.random_float()) return 0;
 
+        // TODO: Volume rejection sampling!
+
+        double old_energy = walker.energy;
         auto old_cell = walker.cell;
         auto old_positions = walker.positions;
 
-        walker.cell = walker.cell * transform;
+        walker.cell = transform * walker.cell;
 
         bool reject_shape = check_cell_shape_criteria(
             walker.cell, 
@@ -205,6 +209,7 @@ public:
         );
 
         if (reject_shape) {
+            walker.cell = old_cell;
             update_statistics(0, 1);
             return 0;
         }
@@ -215,6 +220,7 @@ public:
         if (walker.energy >= Emax) {
             walker.positions = old_positions;
             walker.cell = old_cell;
+            walker.energy = old_energy;
             update_statistics(0, 1);
             return 0;
         } else {
@@ -263,23 +269,26 @@ public:
         for (int atom_index = 0; atom_index < n_atoms; ++atom_index) {
             Eigen::Vector3d displacement = Eigen::Vector3d::Random() * step_size;
 
-            // Store old position for potential rejection
-            Eigen::Vector3d old_position = walker.positions.row(atom_index);
+            auto [acc, dE] = model->move_atom_1(
+                walker.positions, 
+                walker.cell, 
+                atom_index, 
+                displacement,
+                Emax - walker.energy
+            );
 
-            // Apply the displacement
-            walker.positions.row(atom_index) += displacement;
+            if (acc == 1) walker.energy += dE;
 
-            // Evaluate the energy after the move
+            auto en = walker.energy;
             model->eval_energy(walker);
-
-            // Check if the new configuration is acceptable
-            if (walker.energy < Emax) {
-                accepted_count++;
-            } else {
-                walker.positions.row(atom_index) = old_position;
+            if (not ((walker.energy - en) < 1.e-8)) {
+                [[maybe_unused]] auto lel = isinf(en);
+                throw runtime_error("Energy not conserved!");
             }
 
             tried_count++;
+            accepted_count += acc;
+            
         }
 
         // Update acceptance statistics

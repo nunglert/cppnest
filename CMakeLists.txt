@@ -33,17 +33,20 @@ cmake_minimum_required(VERSION 3.12)
     endif()
 
 # configure CMAKE_BUILD_TYPE=DEBUG to use AddressSanitizer (ASAN) for supported compilers
+    option(ENABLE_ASAN "Enable AddressSanitizer" ON)
+    
+    if(ENABLE_ASAN)
+        set(FLAG "-fsanitize=address")
+        include(CheckCXXCompilerFlag)
+        set(CMAKE_REQUIRED_FLAGS ${FLAG})
+        unset(COMPILER_SUPPORTS_ASAN)
+        check_cxx_compiler_flag(${FLAG} COMPILER_SUPPORTS_ASAN)
 
-    set(FLAG "-fsanitize=address")
-    include(CheckCXXCompilerFlag)
-    set(CMAKE_REQUIRED_FLAGS ${FLAG})
-    unset(COMPILER_SUPPORTS_ASAN)
-    check_cxx_compiler_flag(${FLAG} COMPILER_SUPPORTS_ASAN)
-
-    if (COMPILER_SUPPORTS_ASAN)
-        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
-        set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
-        set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+        if (COMPILER_SUPPORTS_ASAN)
+            set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+            set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+            set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+        endif()
     endif()
 
 # find math library and link to all targets as default

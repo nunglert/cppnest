@@ -8,7 +8,7 @@
 #include <limits>
 #include <random>
 #include <algorithm>
-#include <StructureUtils.hpp>
+#include "StructureUtils.hpp"
 
 using namespace std;
 
@@ -172,7 +172,8 @@ public:
                             } else if (dr_mag >= sigma) {
                                 E_term = w_r - (w_r - w_a) * (dr_mag - sigma) / (d_a - sigma);
                             } else {
-                                E_term = std::numeric_limits<double>::max();
+                                // E_term = std::numeric_limits<double>::max();
+                                return std::numeric_limits<double>::max();
                             }
 
                             if (i == j) E_term *= 0.5;

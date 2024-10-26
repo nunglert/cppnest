@@ -30,7 +30,7 @@ void testStepsizeHandler() {
 
     // Initialize WalkerConfig for testing
     auto ex = JaglaExampleConfig();
-    WalkerConfig walker(ex.positions, ex.cell, 10.);
+    WalkerConfig walker(ex.positions, ex.cell);
 
     // Create VolumeStepDriver
     auto volume_step = std::make_shared<VolumeStepDriver>(
@@ -69,19 +69,95 @@ void testStepsizeHandler() {
 
     // Simulate an acceptance rate higher than the maximum acceptance rate
     double high_acceptance_rate = 0.6;  // Above max_rate for both steps
+    [[maybe_unused]] auto volume_stepsize = volume_step->step_size;
+    [[maybe_unused]] auto sweep_stepsize = volume_step->step_size;
     stepsize_handler.adjust(volume_step, high_acceptance_rate);
     stepsize_handler.adjust(sweep_step, high_acceptance_rate);
 
     // Check if step sizes are increased correctly
-    assert(volume_step->step_size > 0.1 && "Volume step size should increase for high acceptance rate.");
-    assert(sweep_step->step_size > 1.0 && "Sweep step size should increase for high acceptance rate.");
+    assert(volume_step->step_size > volume_stepsize && "Volume step size should increase for high acceptance rate.");
+    assert(sweep_step->step_size > sweep_stepsize && "Sweep step size should increase for high acceptance rate.");
 
     std::cout << "StepsizeHandler tests passed successfully!" << std::endl;
 }
 
+// A Mock class derived from StepDriverBase to simulate behavior for testing
+class MockStepDriver : public StepDriverBase {
+public:
+    MockStepDriver(
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        RNG& rng_engine
+    )
+    : StepDriverBase(
+        n_calls,
+        1,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine,
+        "mock"
+    ) {}
+
+    // A mock run function that simulates acceptance or rejection
+    int run(WalkerConfig& walker, double step_size, double Emax) override {
+        // Randomly accept or reject a move to simulate behavior
+        bool accept = rng_engine.random_float() < 0.5; // 50% chance of acceptance
+
+        update_statistics(accept ? 1 : 0, 1); // Update stats with acceptance or rejection
+        return accept ? 1 : 0;
+    }
+};
+
+// Test function for full_auto_adjust
+void test_full_auto_adjust() {
+    // Initialize RNG
+    RNG rng(42); // Seed the RNG for consistent behavior in tests
+
+    // Create mock walkers
+    int n_walkers = 10;
+    std::vector<WalkerConfig> walkers;
+    for (int i = 0; i < n_walkers; ++i) {
+        // Initialize each walker with dummy data
+        Eigen::MatrixXd positions = Eigen::MatrixXd::Random(5, 3); // 5 atoms, 3D positions
+        Eigen::Matrix3d cell = Eigen::Matrix3d::Identity(); // Simple identity cell
+        // double energy = rng.random_float(); // Random energy
+        walkers.emplace_back(positions, cell);
+    }
+
+    // Create the MockStepDriver
+    auto mock_driver = std::make_shared<MockStepDriver>(
+        1,       // n_calls
+        0.1,     // Initial step size
+        1.0,     // Max step size
+        0.2,     // Min acceptance rate
+        0.8,     // Max acceptance rate
+        rng      // RNG reference
+    );
+
+    // Create a StepsizeHandler
+    StepsizeHandler stepsize_handler(rng, 2); // Step adjustment factor set to 2
+
+    // Run the full_auto_adjust with the mock driver
+    stepsize_handler.full_auto_adjust(mock_driver, walkers, 100.);
+
+    // Test outcomes
+    double final_step_size = mock_driver->step_size;
+    std::cout << "Final step size after adjustment: " << final_step_size << std::endl;
+
+    // Assertions for testing purposes (adjust according to expected behavior)
+    assert(final_step_size > 0.0 && final_step_size <= mock_driver->step_size_max);
+    std::cout << "Test passed successfully!" << std::endl;
+}
+
+
 int main() {
     auto ex = JaglaExampleConfig();
-    WalkerConfig walker(ex.positions, ex.cell, 10.);
+    WalkerConfig walker(ex.positions, ex.cell);
 
     [[maybe_unused]] auto old_cell = walker.cell;
     

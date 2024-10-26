@@ -69,17 +69,17 @@ class WalkerConfig {
 public:
     Eigen::MatrixXd positions;
     Eigen::Matrix3d cell;
-    double energy;
+    double energy = numeric_limits<double>::infinity();
     double volume = 0.;
 
-    WalkerConfig(const MatrixXd& pos, const Matrix3d& cell, double en)
-        : positions(pos), cell(cell), energy(en) {
+    WalkerConfig(const MatrixXd& pos, const Matrix3d& cell)
+        : positions(pos), cell(cell) {
             // cout << "walker constructor called" << endl;
         }
 
     // Copy constructor
     WalkerConfig(const WalkerConfig& other)
-        : positions(other.positions), cell(other.cell), energy(other.energy) {
+        : positions(other.positions), cell(other.cell), energy(other.energy), volume(other.volume) {
             // cout << "walker copy constructor called" << endl;
         }
 
@@ -94,6 +94,7 @@ public:
         positions = other.positions;
         cell = other.cell;
         energy = other.energy;
+        volume = other.volume;
 
         return *this;  // Return *this to allow chained assignments
     }
