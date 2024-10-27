@@ -1,6 +1,7 @@
 #ifndef NESTED_SAMPLER_HPP
 #define NESTED_SAMPLER_HPP
 
+#include <filesystem>
 #include <memory>
 #include <iostream>
 #include <fstream>
@@ -16,50 +17,61 @@
 #include "StructureUtils.hpp"
 #include "MCMoves.hpp"
 #include "WalkerInitialization.hpp"
+#include "Logger.hpp"
+
+namespace fs = std::filesystem;
+
 
 class NestedSampler {
 private:
-    std::shared_ptr<RNG> rng_;                   // Random number generator
-    std::shared_ptr<JaglaModel> jagla_model_;   // Interaction model (JaglaModel)
+    fs::path working_dir_;
+    Logger out;
+    string walker_file;
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
-    // MCMCHandler mcmc_handler_;                   // MCMC handler
+    std::shared_ptr<RNG> rng_;                   // Random number generator
+    std::shared_ptr<JaglaModel> jagla_model_;   // Interaction model (JaglaModel)
     std::vector<MCMCHandler> handlers_;
     StepsizeHandler stepsize_handler_;           // Step size handler
     InitializeWalkers walker_initializer_;       // Walker initializer
 
     std::vector<WalkerConfig> walkers_;          // List of walkers (configurations)
     std::vector<double> walker_energies_;        // Energies of walkers
-    // std::vector<WalkerConfig> samples_;          // Collected samples for analysis
     std::vector<double> sample_energies_;        // Energies of collected samples
 
     int n_walkers;
     int n_atoms;
     int n_parallel;
     double emax_;                                // Maximum energy in the current iteration
-    int iterations_ = 0;                         // Iteration counter
-    int adjust_stepsize_interval_ = 100;         // Interval to adjust stepsizes
-    int monitor_accrates_interval_ = 10;         // Interval to adjust stepsizes
     double min_distance_;
+
+    int adjust_stepsize_interval_;         // Interval to adjust stepsizes
+    int monitor_accrates_interval_;         // Interval to adjust stepsizes
+    int snapshot_interval_;         // Interval to adjust stepsizes
+
+    int iterations_ = 0;                         // Iteration counter
 
     std::mutex walker_mutex;
 
 public:
     // Constructor for NestedSampler
     NestedSampler(
-        const std::string& traj_file, // For StructureOutput
-        const std::string& energies_file, // For StructureOutput
-        int walklength,                     // For MCMCHandler
-        double pressure,                    // For JaglaModel
-        double step_adjust_factor,             // For StepsizeHandler
-        double n_samples_per_move_type,             // For StepsizeHandler
-        unsigned int rng_seed,              // For RNG
+        string working_dir,
+        const string& out_file,
+        const string& traj_file, 
+        const string& walker_file, 
+        const string& energies_file, 
+        int walklength,                     
+        double pressure,                    
+        double step_adjust_factor,             
+        double n_samples_per_move_type,             
+        unsigned int rng_seed,              
         double min_volume_per_atom,
         double max_volume_per_atom,
         unsigned int n_walkers,                     
         unsigned int n_atoms,
         unsigned int n_parallel,
-        double min_distance,                // Minimum allowed distance between atoms
+        double min_distance,
         // VolumeStepDriver parameters
         double volume_ncalls,
         double volume_step_size,
@@ -72,31 +84,46 @@ public:
         double sweep_step_size,
         double sweep_step_size_max,
         double sweep_min_rate,
-        double sweep_max_rate
+        double sweep_max_rate,
+
+        int adjust_stepsize_interval,
+        int monitor_accrates_interval,
+        int snapshot_interval
     )
     : 
-    rng_(std::make_shared<RNG>(rng_seed)),
-    jagla_model_(std::make_shared<JaglaModel>(pressure)),
-    structure_output_(std::make_shared<StructureOutput>(traj_file)),
+    working_dir_(working_dir),
+    out(working_dir_ / fs::path(out_file)),
+    walker_file(walker_file),
+    structure_output_(
+        std::make_shared<StructureOutput>(
+            working_dir_ / fs::path(traj_file)
+        )
+    ),
     energies_output_(
         std::make_shared<EnergiesFileHandler>(
-            energies_file,
+            working_dir_ / fs::path(energies_file),
             n_walkers,
             1,
             n_atoms,
             volume_flat_V_prior
         )
     ),
-    stepsize_handler_(*rng_, step_adjust_factor, n_samples_per_move_type),
+    rng_(std::make_shared<RNG>(rng_seed)),
+    jagla_model_(std::make_shared<JaglaModel>(pressure)),
+    stepsize_handler_(out, *rng_, step_adjust_factor, n_samples_per_move_type),
     walker_initializer_(*rng_, max_volume_per_atom, min_distance),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
     n_parallel(n_parallel),
-    min_distance_(min_distance)
-    {
+    min_distance_(min_distance),
+    adjust_stepsize_interval_(adjust_stepsize_interval),
+    monitor_accrates_interval_(monitor_accrates_interval),
+    snapshot_interval_(snapshot_interval)
+    {   
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
         }
+
         // Initialize each MCMCHandler with distinct parameters
         for (unsigned int i = 0; i < n_parallel; ++i) {
             
@@ -143,7 +170,6 @@ public:
             handlers_.push_back(std::move(handler));
 
         }
-        // mcmc_handler_ = handlers_[0];
     }
 
     // Method to initialize walkers using InitializeWalkers
@@ -167,26 +193,6 @@ public:
         emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
     }
 
-
-    void parallel_walk(
-        MCMCHandler& mcmc_handler, 
-        WalkerConfig& local_walker, 
-        double local_emax
-    ) {
-        bool success = mcmc_handler.perform_random_walk(local_walker, local_emax);
-        if (!success) {
-            structure_output_->saveWalkerConfig(local_walker, "failed_random_walk.txt");
-            throw runtime_error("Inf energy in random walk!");
-        }
-
-        // std::lock_guard<std::mutex> guard(walker_mutex);
-        double en = local_walker.energy;
-        jagla_model_->eval_energy(local_walker);
-        if (not (local_walker.energy - en < 1.e-8)) {
-            throw runtime_error("Energy not conserved!");
-        }
-    }
-
     void nsIteration() {
         // Update Emax
         emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
@@ -197,13 +203,14 @@ public:
         // Store the worst walker for sampling
         sample_energies_.push_back(worst_energy);
 
-        // Identify the walker with the highest energy (worst walker)
         if (iterations_ % monitor_accrates_interval_ == 0) {
             print_acc_rates();
         }
-        // Adjust stepsizes if necessary
         if (iterations_ % adjust_stepsize_interval_ == 0) {
             adjustStepSizes();
+        }
+        if (iterations_ % snapshot_interval_ == 0) {
+            structure_output_->saveWalkerConfigs(walkers_, walker_file);
         }
 
         // Save the worst walker to the output file
@@ -230,26 +237,24 @@ public:
         walker_energies_[worst_index] = walker_to_walk.energy;
         walk_indices.push_back(worst_index);
 
-        // Parallelize the loop with OpenMP
+        // Parallelize the random walks with OpenMP
         #pragma omp parallel for num_threads(n_parallel)
         for (int i = 0; i < n_parallel; ++i) {
             handlers_[i].perform_random_walk(walkers_[i], emax_);
         }
 
-        // Increment the iteration count
+        out.flush();
         iterations_++;
     }
 
-    void print_acc_rates() const {
+    void print_acc_rates() {
         const int column_width = 15; // Set column width for alignment
 
         // Print the names of the step types
-        std::cout << "Step Types: ";
+        out << "Step Types: ";
         for (const auto& driver : handlers_[0].step_drivers) {
-            std::cout << std::setw(column_width) << driver->get_name();
+            out << std::setw(column_width) << driver->get_name();
         }
-        std::cout << std::endl;
-
 
         VectorXd total_rates(handlers_[0].num_steps);
         total_rates.setZero();
@@ -259,17 +264,16 @@ public:
         total_rates /= n_parallel;
 
         // Print the acceptance rates
-        std::cout << "Acc. Rates: ";
-        std::cout << std::fixed << std::setprecision(4);
+        out << "Acc. Rates: ";
+        out << std::fixed << std::setprecision(4);
         for (double rate : total_rates) {
-            std::cout << std::setw(column_width) << rate;
+            out << std::setw(column_width) << rate;
         }
-        std::cout << std::endl;
     }
 
     // Function to adjust stepsizes based on acceptance rates
     void adjustStepSizes() {
-        std::cout << "... Adjusting stepsizes" << std::endl;
+        out << "... Adjusting stepsizes";
 
         auto num_steps = handlers_[0].num_steps;
         // Compute average step sizes from parallel MCMCHandlers
@@ -290,8 +294,6 @@ public:
         // Loop through all registered moves and adjust their step sizes
         for (const auto& move : handlers_[0].get_moves()) {
             stepsize_handler_.full_auto_adjust(move, walkers_, emax_);
-            // auto acc_rate = move->calculate_acceptance_rate();
-            // stepsize_handler_.adjust(move, acc_rate);
         }
 
         for (const auto& handler : handlers_) {
@@ -327,17 +329,13 @@ public:
             nsIteration();
 
             if (i > 100 && checkConvergence()) {
-                std::cout << "Convergence reached after " << i << " iterations." << std::endl;
+                out << "Convergence reached after " << i << " iterations.";
                 break;
             }
         }
 
-        std::cout << "Nested sampling completed." << std::endl;
+        out << "Nested sampling completed.";
     }
-
-    // const std::vector<WalkerConfig>& get_samples() const {
-    //     return samples_;
-    // }
 
     const std::vector<WalkerConfig>& get_walkers() const {
         return walkers_;

@@ -11,15 +11,39 @@
 #include "RNG.hpp"
 #include <valgrind/callgrind.h>
 
+namespace fs = std::filesystem;
+
 // Utility function to check if two doubles are close to each other
 bool are_close(double a, double b, double tolerance = 1e-6) {
     return std::abs(a - b) < tolerance;
 }
 
+// Function to find the project root by searching for a known file
+fs::path find_project_root() {
+    fs::path current = fs::current_path();
+
+    // Search upwards for CMakeLists.txt
+    while (!current.empty()) {
+        if (fs::exists(current / "CMakeLists.txt")) {
+            return current;  // Project root found
+        }
+        current = current.parent_path();  // Go up one directory
+    }
+
+    throw std::runtime_error("Project root not found.");
+}
+
 // Test function for the NestedSampler
 void testNestedSampler() {
     // Configuration parameters
+    fs::path project_root = find_project_root();
+    fs::path test_dir = project_root / "build" / "test" / "temp"/ "testNestedSampler";
+    fs::create_directories(test_dir);
+
+    const std::string working_dir = test_dir;
+    const std::string out_file = "test_out.traj";
     const std::string traj_file = "test_ns.traj";
+    const std::string walker_file = "test_ns.walkers";
     const std::string energies_file = "test_ns.energies";
     int walklength = 100;
     double pressure = 0.1;
@@ -50,9 +74,16 @@ void testNestedSampler() {
     double sweep_min_rate = 0.2;
     double sweep_max_rate = 0.5;
 
+    int adjust_stepsize_interval = 100;
+    int monitor_accrates_interval = 10;
+    bool snapshot_interval = true;
+
     // Initialize the NestedSampler
     NestedSampler sampler(
+        working_dir,
+        out_file,
         traj_file,
+        walker_file,
         energies_file,
         walklength,
         pressure,
@@ -75,7 +106,10 @@ void testNestedSampler() {
         sweep_step_size,
         sweep_step_size_max,
         sweep_min_rate,
-        sweep_max_rate
+        sweep_max_rate,
+        adjust_stepsize_interval,
+        monitor_accrates_interval,
+        snapshot_interval
     );
 
     // Initialize walkers
@@ -107,7 +141,14 @@ void testNestedSampler() {
 
 void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     // Setting up parameters for the NestedSampler
+    fs::path project_root = find_project_root();
+    fs::path test_dir = project_root / "build" / "test" / "temp"/ "testNestedSampler";
+    fs::create_directories(test_dir);
+
+    const std::string working_dir = test_dir;
+    std::string out_file = "test_out.traj";
     std::string traj_file = "ns_test.traj";
+    std::string walker_file = "ns_test.walkers";
     std::string energies_file = "ns_test.energies";
     int walklength = 100;
     double pressure = 1.0;
@@ -135,9 +176,16 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     double sweep_min_rate = 0.2;
     double sweep_max_rate = 0.5;
 
+    int adjust_stepsize_interval = 100;
+    int monitor_accrates_interval = 10;
+    bool snapshot_interval = true;
+
     // Initialize the sampler
     NestedSampler sampler(
+        working_dir,
+        out_file,
         traj_file,
+        walker_file,
         energies_file,
         walklength,
         pressure,
@@ -160,7 +208,10 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         sweep_step_size,
         sweep_step_size_max,
         sweep_min_rate,
-        sweep_max_rate
+        sweep_max_rate,
+        adjust_stepsize_interval,
+        monitor_accrates_interval,
+        snapshot_interval
     );
 
     sampler.initializeWalkers();

@@ -7,19 +7,29 @@
 #include <algorithm>
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
+#include "Logger.hpp"
 #include "MCMoves.hpp"
 
 
 
 class StepsizeHandler {
 public:
+    Logger& out;
+    RNG& rng_engine;
+    int max_iterations_ = 50;
+    double min_threshold = 1.e-12;
+    double adjust_step_factor_;
+    int n_samples_per_move_type_ = 10;
+    
     // Constructor with adjustment factor
     StepsizeHandler(
+        Logger& out,
         RNG& rng_engine,
         double adjust_step_factor,
         int n_samples_per_move_type
     )
     : 
+    out(out),
     rng_engine(rng_engine),
     adjust_step_factor_(adjust_step_factor),
     n_samples_per_move_type_(n_samples_per_move_type)
@@ -61,10 +71,9 @@ public:
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
-        cout << "Adjusted " << move->name 
+        out << "Adjusted " << move->name 
              << " to " << move->step_size 
-             << " (rate: " << acc_rate << ")"
-             << endl;
+             << " (rate: " << acc_rate << ")";
         return false;
     }
 
@@ -111,13 +120,6 @@ public:
             iteration++;
         }
     }
-
-private:
-    RNG& rng_engine;
-    int max_iterations_ = 50;
-    double min_threshold = 1.e-12;
-    double adjust_step_factor_;
-    int n_samples_per_move_type_ = 10;
 };
 
 class MCMCHandler {

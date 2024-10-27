@@ -13,6 +13,9 @@
 
 class EnergiesFileHandler {
 public:
+    std::string filename_;
+    std::ofstream file_;
+
     // Constructor with file name and header variables
     EnergiesFileHandler(
         const std::string& filename,
@@ -58,10 +61,6 @@ public:
               << std::setw(20) << sample_volume << "\n";
         file_.flush(); // Flush to ensure data is written immediately
     }
-
-private:
-    std::string filename_;
-    std::ofstream file_;
 };
 
 class StructureOutput {
@@ -97,6 +96,8 @@ public:
 
     // Save WalkerConfig to the file using saveConfiguration
     void saveWalkerConfig(const WalkerConfig& walker, const std::optional<std::string> filename = std::nullopt);
+
+    void saveWalkerConfigs(const std::vector<WalkerConfig>& walkers, std::string filename);
 
 private:
     std::string filename_;
@@ -227,6 +228,16 @@ bool StructureOutput::loadConfiguration(
 void StructureOutput::saveWalkerConfig(const WalkerConfig& walker, const std::optional<std::string> filename) {
     // Use the existing saveConfiguration function with the optional filename
     saveConfiguration(walker.positions, walker.cell, walker.energy, std::nullopt, std::nullopt, filename);
+}
+
+// Implementation of saveWalkerConfig
+void StructureOutput::saveWalkerConfigs(
+    const std::vector<WalkerConfig>& walkers, 
+    std::string filename
+) {
+    for (auto w : walkers) {
+        saveWalkerConfig(w, filename);
+    }
 }
 
 #endif // STRUCTURE_OUTPUT_HPP

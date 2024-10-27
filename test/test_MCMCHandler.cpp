@@ -11,6 +11,7 @@
 #include "MCMoves.hpp"
 #include "RNG.hpp"
 #include "InteractionModel.hpp"
+#include "Logger.hpp"
 #include "MCMCHandler.hpp"
 #include "test_data.hpp"
 #include <random>
@@ -27,8 +28,9 @@ void testStepsizeHandler() {
     // Create a StepsizeHandler with an adjustment factor of 2 (doubling/halving)
     int adjust_factor = 2;
     int n_samples_per_move_type = 5;
+    Logger out("");
 
-    StepsizeHandler stepsize_handler(rng_engine, adjust_factor,n_samples_per_move_type);
+    StepsizeHandler stepsize_handler(out, rng_engine, adjust_factor,n_samples_per_move_type);
 
     // Initialize WalkerConfig for testing
     auto ex = JaglaExampleConfig();
@@ -140,9 +142,10 @@ void test_full_auto_adjust() {
         0.8,     // Max acceptance rate
         rng      // RNG reference
     );
+    Logger out("");
 
     // Create a StepsizeHandler
-    StepsizeHandler stepsize_handler(rng, 1.5, 2); // Step adjustment factor set to 2
+    StepsizeHandler stepsize_handler(out, rng, 1.5, 2); // Step adjustment factor set to 2
 
     // Run the full_auto_adjust with the mock driver
     stepsize_handler.full_auto_adjust(mock_driver, walkers, 100.);

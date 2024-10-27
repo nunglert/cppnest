@@ -1,4 +1,5 @@
 #include <iostream>
+#include <filesystem>
 #include <string>
 #include <argparse.hpp> // Include the Argparse header
 #include "NestedSampler.hpp"
@@ -31,12 +32,26 @@ int main(int argc, char* argv[]) {
     argparse::ArgumentParser program("NestedSampler Runner");
 
     // Define command-line arguments
+    program.add_argument("--working_dir")
+        .help("Working dir where files are written")
+        .default_value(std::string(std::filesystem::current_path()))
+        .required();
+
+    program.add_argument("--out_file")
+        .help("Output filename for general logging")
+        .default_value(std::string("ns.out"))
+        .required();
+
     program.add_argument("--traj_file")
         .help("Output filename for trajectory file")
         .default_value(std::string("ns.traj"))
         .required();
 
-    // Define command-line arguments
+    program.add_argument("--walker_file")
+        .help("Output filename for walker configurations")
+        .default_value(std::string("ns.walkers"))
+        .required();
+
     program.add_argument("--energies_file")
         .help("Output filename for energies file")
         .default_value(std::string("ns.energies"))
@@ -159,6 +174,26 @@ int main(int argc, char* argv[]) {
         .default_value(500)
         .scan<'i', int>();
 
+    program.add_argument("--adjust_stepsize_interval")
+        .help("Interval for stepsize adjustment")
+        .default_value(100)
+        .scan<'i', int>();
+
+    program.add_argument("--monitor_accrates_interval")
+        .help("Interval for printing current acceptance rates")
+        .default_value(100)
+        .scan<'i', int>();
+
+    program.add_argument("--snapshot_interval")
+        .help("Interval for saving current set of walkers")
+        .default_value(10000)
+        .scan<'i', int>();
+
+    program.add_argument("--snapshot_clean")
+        .help("Clean older walker snapshot")
+        .default_value(true)
+        .implicit_value(true);
+
     try {
         // Parse the arguments
         program.parse_args(argc, argv);
@@ -169,7 +204,10 @@ int main(int argc, char* argv[]) {
     }
 
     // Extract arguments
+    std::string working_dir = program.get<std::string>("--working_dir");
+    std::string out_file = program.get<std::string>("--out_file");
     std::string traj_file = program.get<std::string>("--traj_file");
+    std::string walker_file = program.get<std::string>("--walker_file");
     std::string energies_file = program.get<std::string>("--energies_file");
     int walklength = program.get<int>("--walklength");
     double pressure = program.get<double>("--pressure");
@@ -199,11 +237,17 @@ int main(int argc, char* argv[]) {
     double sweep_max_rate = program.get<double>("--sweep_max_rate");
 
     int n_iterations = program.get<int>("--n_iterations");
+    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_intervals");
+    int monitor_accrates_interval = program.get<int>("--monitor_accrates_intervals");
+    int snapshot_interval = program.get<bool>("--snapshot_intervals");
 
     // Initialize NestedSampler with parsed arguments
     try {
         NestedSampler sampler(
+            working_dir,
+            out_file,
             traj_file,
+            walker_file,
             energies_file,
             walklength,
             pressure,
@@ -226,7 +270,10 @@ int main(int argc, char* argv[]) {
             sweep_step_size,
             sweep_step_size_max,
             sweep_min_rate,
-            sweep_max_rate
+            sweep_max_rate,
+            adjust_stepsize_interval,
+            monitor_accrates_interval,
+            snapshot_interval
         );
 
         // Run the nested sampling process

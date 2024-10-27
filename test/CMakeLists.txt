@@ -37,6 +37,12 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_NestedSampler COMMAND test_NestedSampler)
     target_link_libraries(test_NestedSampler ${PYTHON_LIBRARIES} Threads::Threads OpenMP::OpenMP_CXX)
     target_compile_options(test_NestedSampler PUBLIC ${OpenMP_CXX_FLAGS})
+    
+    add_executable(test_ReplicaNestedSampler test_ReplicaNestedSampler.cpp)
+    target_link_libraries(test_ReplicaNestedSampler NestedSampling)
+    add_test(NAME test_ReplicaNestedSampler COMMAND test_ReplicaNestedSampler)
+    target_link_libraries(test_ReplicaNestedSampler ${PYTHON_LIBRARIES} Threads::Threads OpenMP::OpenMP_CXX)
+    target_compile_options(test_ReplicaNestedSampler PUBLIC ${OpenMP_CXX_FLAGS})
 
     add_executable(test_WalkerInitialization test_WalkerInitialization.cpp)
     target_link_libraries(test_WalkerInitialization NestedSampling)
