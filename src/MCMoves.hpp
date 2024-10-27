@@ -134,100 +134,6 @@ public:
 };
 
 
-// Derived class for volume adjustment moves
-class VolumeStepDriver : public StepDriverBase {
-private:
-    bool MC_cell_flat_V_prior;
-    double min_volume_per_atom;
-    double max_volume_per_atom;
-    shared_ptr<InteractionModelBase> model;
-
-public:
-    VolumeStepDriver(
-        shared_ptr<InteractionModelBase> model,
-        int n_calls,
-        double step_size,
-        double step_size_max,
-        double min_rate,
-        double max_rate,
-        RNG& rng_engine,
-        bool MC_cell_flat_V_prior,
-        double min_volume_per_atom,
-        double max_volume_per_atom
-    )
-    : StepDriverBase(
-        n_calls,
-        1,
-        step_size,
-        step_size_max,
-        min_rate,
-        max_rate,
-        rng_engine,
-        "volume"
-    ),
-    MC_cell_flat_V_prior(MC_cell_flat_V_prior),
-    min_volume_per_atom(min_volume_per_atom),
-    max_volume_per_atom(max_volume_per_atom),
-    model(model) {}
-
-    // Helper function to propose a volume step
-    std::tuple<double, Eigen::Matrix3d> propose_volume_step(
-        const Eigen::MatrixXd& positions,
-        double step_size,
-        const Eigen::Matrix3d& cell
-    ) const {
-        double dV = step_size * positions.rows() * (rng_engine.random_normal());
-        double orig_V = get_volume(cell);
-        double new_V = std::abs(orig_V + dV);
-        double vol_ratio = new_V / orig_V;
-
-        Eigen::Matrix3d transform = Eigen::Matrix3d::Identity() * std::pow(vol_ratio, 1.0 / 3.0);
-
-        double p_accept = MC_cell_flat_V_prior ? 1.0 : std::min(1.0, std::pow(vol_ratio, positions.rows()));
-        return std::make_tuple(p_accept, transform);
-    }
-
-    // Overridden run method to perform the volume step
-    int run(WalkerConfig& walker, double step_size, double Emax) override {
-        auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
-        if (p_accept < rng_engine.random_float()) return 0;
-
-        double old_energy = walker.energy;
-        auto old_cell = walker.cell;
-        auto old_positions = walker.positions;
-
-        walker.cell = transform * walker.cell;
-
-        bool reject_shape = check_cell_shape_criteria(
-            walker.cell, 
-            min_volume_per_atom, 
-            max_volume_per_atom, 
-            0.0, 
-            walker.positions.rows()
-        );
-
-        if (reject_shape) {
-            walker.cell = old_cell;
-            update_statistics(0, 1);
-            return 0;
-        }
-
-        walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
-        model->eval_energy(walker);
-
-        if (walker.energy >= Emax) {
-            walker.positions = old_positions;
-            walker.cell = old_cell;
-            walker.energy = old_energy;
-            update_statistics(0, 1);
-            return 0;
-        } else {
-            update_statistics(1, 1);
-            return 1;
-        }
-    }
-};
-
 // Derived class for atomic sweep moves
 class SweepStepDriver : public StepDriverBase {
 private:
@@ -294,5 +200,290 @@ public:
         return accepted_count;
     }
 };
+
+
+// Derived class for volume adjustment moves
+class VolumeStepDriver : public StepDriverBase {
+private:
+    bool MC_cell_flat_V_prior;
+    double min_volume_per_atom;
+    double max_volume_per_atom;
+    shared_ptr<InteractionModelBase> model;
+
+public:
+    VolumeStepDriver(
+        shared_ptr<InteractionModelBase> model,
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        RNG& rng_engine,
+        bool MC_cell_flat_V_prior,
+        double min_volume_per_atom,
+        double max_volume_per_atom
+    )
+    : StepDriverBase(
+        n_calls,
+        1,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine,
+        "volume"
+    ),
+    MC_cell_flat_V_prior(MC_cell_flat_V_prior),
+    min_volume_per_atom(min_volume_per_atom),
+    max_volume_per_atom(max_volume_per_atom),
+    model(model) {}
+
+    // Helper function to propose a volume step
+    std::tuple<double, Eigen::Matrix3d> propose_volume_step(
+        const Eigen::MatrixXd& positions,
+        double step_size,
+        const Eigen::Matrix3d& cell
+    ) const {
+        double dV = step_size * positions.rows() * (rng_engine.random_normal());
+        double orig_V = get_volume(cell);
+        double new_V = std::abs(orig_V + dV);
+        double vol_ratio = new_V / orig_V;
+
+        Eigen::Matrix3d transform = Eigen::Matrix3d::Identity() * std::pow(vol_ratio, 1.0 / 3.0);
+
+        double p_accept = MC_cell_flat_V_prior ? 1.0 : std::min(1.0, std::pow(vol_ratio, positions.rows()));
+        return std::make_tuple(p_accept, transform);
+    }
+
+    // Overridden run method to perform the volume step
+    int run(WalkerConfig& walker, double step_size, double Emax) override {
+        auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
+        if (p_accept < rng_engine.random_float()) return 0;
+
+        double old_energy = walker.energy;
+        auto old_cell = walker.cell;
+        auto old_positions = walker.positions;
+
+        walker.cell = transform * walker.cell;
+
+        double new_vol = get_volume(walker.cell);
+        bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());
+        bool minvol_crit = new_vol < (min_volume_per_atom * walker.positions.rows());
+
+        auto reject_shape = maxvol_crit || minvol_crit;
+
+        // bool reject_shape = check_cell_shape_criteria(
+        //     walker.cell, 
+        //     min_volume_per_atom, 
+        //     max_volume_per_atom, 
+        //     0.0, 
+        //     walker.positions.rows()
+        // );
+
+        if (reject_shape) {
+            walker.cell = old_cell;
+            update_statistics(0, 1);
+            return 0;
+        }
+
+        walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
+        model->eval_energy(walker);
+
+        if (walker.energy >= Emax) {
+            walker.positions = old_positions;
+            walker.cell = old_cell;
+            walker.energy = old_energy;
+            update_statistics(0, 1);
+            return 0;
+        } else {
+            update_statistics(1, 1);
+            return 1;
+        }
+    }
+};
+
+class StretchStepDriver : public StepDriverBase {
+private:
+    shared_ptr<InteractionModelBase> model;
+    double cell_min_aspect_ratio;
+
+public:
+    StretchStepDriver(
+        shared_ptr<InteractionModelBase> model,
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        RNG& rng_engine,
+        double cell_min_aspect_ratio
+    )
+    : StepDriverBase(
+        n_calls,
+        1,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine,
+        "stretch"
+    ),
+    model(model),
+    cell_min_aspect_ratio(cell_min_aspect_ratio) {
+
+    }
+
+    // Helper function to propose a stretch step
+    Eigen::Matrix3d propose_stretch_step(
+        const Eigen::Matrix3d& cell,
+        double step_size
+    ) {
+        // Randomly pick two indices
+        int rnd_v1_ind = rng_engine.random_int(0, 2);
+        int rnd_v2_ind;
+        do {
+            rnd_v2_ind = rng_engine.random_int(0, 2);
+        } while (rnd_v2_ind == rnd_v1_ind);
+
+        // Generate random scaling factor
+        double rv = step_size * rng_engine.random_normal();
+
+        // Create transformation matrix
+        Eigen::Matrix3d transform = Eigen::Matrix3d::Identity();
+        transform(rnd_v1_ind, rnd_v1_ind) = std::exp(rv);
+        transform(rnd_v2_ind, rnd_v2_ind) = std::exp(-rv);
+
+        return transform;
+    }
+
+    // Overridden run method to perform the stretch step
+    int run(WalkerConfig& walker, double step_size, double Emax) override {
+        auto transform = propose_stretch_step(walker.cell, step_size);
+
+        double old_energy = walker.energy;
+        auto old_cell = walker.cell;
+        auto old_positions = walker.positions;
+
+        // Apply the stretch transformation
+        walker.cell = transform * walker.cell;
+
+        double new_vol = get_volume(walker.cell);
+        bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
+        if (min_aspect_crit) return 0;
+
+        walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
+
+        model->eval_energy(walker);
+
+        if (walker.energy >= Emax) {
+            walker.positions = old_positions;
+            walker.cell = old_cell;
+            walker.energy = old_energy;
+            update_statistics(0, 1);
+            return 0;
+        } else {
+            update_statistics(1, 1);
+            return 1;
+        }
+    }
+};
+
+
+
+class ShearStepDriver : public StepDriverBase {
+private:
+    shared_ptr<InteractionModelBase> model;
+    double cell_min_aspect_ratio;
+
+public:
+    ShearStepDriver(
+        shared_ptr<InteractionModelBase> model,
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        RNG& rng_engine,
+        double cell_min_aspect_ratio
+    )
+    : StepDriverBase(
+        n_calls,
+        1,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine,
+        "shear"
+    ),
+    model(model),
+    cell_min_aspect_ratio(cell_min_aspect_ratio) {
+    
+    }
+
+    // Helper function to propose a shear step
+    Eigen::Matrix3d propose_shear_step(
+        const Eigen::Matrix3d& cell,
+        double step_size
+    ) {
+        // Randomly choose three indices
+        std::vector<int> indices = {0, 1, 2};
+        rng_engine.shuffle(indices);
+        int other_vec_ind_1 = indices[0];
+        int other_vec_ind_2 = indices[1];
+        int rnd_vec_ind = indices[2];
+
+        // Normalized vectors
+        Eigen::Vector3d v1 = cell.row(other_vec_ind_1);
+        v1.normalize();
+        Eigen::Vector3d v2 = cell.row(other_vec_ind_2);
+        v2 -= v1 * v1.dot(v2);
+        v2.normalize();
+
+        // Random magnitudes
+        double rv1 = step_size * rng_engine.random_normal();
+        double rv2 = step_size * rng_engine.random_normal();
+
+        // Update the random vector in the cell
+        Eigen::Matrix3d new_cell = cell;
+        new_cell.row(rnd_vec_ind) += rv1 * v1 + rv2 * v2;
+
+        // Compute the transformation matrix
+        Eigen::Matrix3d transform = new_cell * cell.inverse();
+
+        return transform;
+    }
+
+    // Overridden run method to perform the shear step
+    int run(WalkerConfig& walker, double step_size, double Emax) override {
+        auto transform = propose_shear_step(walker.cell, step_size);
+
+        double old_energy = walker.energy;
+        auto old_cell = walker.cell;
+        auto old_positions = walker.positions;
+
+        walker.cell = transform * walker.cell;
+
+        double new_vol = get_volume(walker.cell);
+        bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
+        if (min_aspect_crit) return 0;
+
+        walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
+
+        model->eval_energy(walker);
+
+        if (walker.energy >= Emax) {
+            walker.positions = old_positions;
+            walker.cell = old_cell;
+            walker.energy = old_energy;
+            update_statistics(0, 1);
+            return 0;
+        } else {
+            update_statistics(1, 1);
+            return 1;
+        }
+    }
+};
+
 
 #endif // MCMC_HPP

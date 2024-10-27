@@ -5,12 +5,13 @@
 // Function to measure the execution time of ParallelNestedSampler
 double measure_simulation_time(int num_samplers, int max_iterations) {
     // Run the parallel simulations
+    std::vector<double> pressures(num_samplers, 0.1);
+
     ReplicaNestedSampler parallel_sampler(
-        num_samplers,
+        0, // seed
         max_iterations,
         500,     // Walk length (example value)
-        1.0,     // Base pressure (example value)
-        0.0,     // Pressure increment (example value)
+        pressures,     // Base pressure (example value)
         1.5,     // Step size adjustment factor (example value)
         20,      // Samples per move type (example value)
         0.5,     // Min volume per atom (example value)
@@ -19,17 +20,33 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
         4,      // Number of atoms (example value)
         2,       // Number of internal parallel threads per NestedSampler (example value)
         1.5,     // Minimum distance between atoms (example value)
+        0.9,      // cell_min_aspect_ratio
+
+        10.0,    // Sweep step driver parameters (ncalls) (example value)
+        0.1,     // Sweep step size (example value)
+        1.0,     // Sweep step size max (example value)
+        0.2,     // Sweep min rate (example value)
+        0.5,     // Sweep max rate (example value)
+        
         10.0,    // Volume step driver parameters (ncalls) (example value)
         1.0,     // Volume step size (example value)
         1.0,     // Volume step size max (example value)
         0.2,     // Volume min rate (example value)
         0.5,     // Volume max rate (example value)
         false,   // Flat volume prior (example value)
-        10.0,    // Sweep step driver parameters (ncalls) (example value)
-        0.1,     // Sweep step size (example value)
-        1.0,     // Sweep step size max (example value)
-        0.2,     // Sweep min rate (example value)
-        0.5,     // Sweep max rate (example value)
+
+        10.0,    // stretch step driver parameters (ncalls) (example value)
+        1.0,     // stretch step size (example value)
+        1.0,     // stretch step size max (example value)
+        0.2,     // stretch min rate (example value)
+        0.5,     // stretch max rate (example value)
+
+        10.0,    // shear step driver parameters (ncalls) (example value)
+        1.0,     // shear step size (example value)
+        1.0,     // shear step size max (example value)
+        0.2,     // shear min rate (example value)
+        0.5,     // shear max rate (example value)
+        
         20,     // Sweep max adjust_stepsize_interval (example value)
         10,     // Sweep max monitor_accrates_interval (example value)
         50      // Sweep max snapshot_interval (example value)

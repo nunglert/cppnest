@@ -73,7 +73,8 @@ public:
 
         out << "Adjusted " << move->name 
              << " to " << move->step_size 
-             << " (rate: " << acc_rate << ")";
+             << " (rate: " << acc_rate << ")"
+             << newline;
         return false;
     }
 

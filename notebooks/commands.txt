@@ -1,0 +1,4 @@
+valgrind --tool=callgrind --cache-sim=no --branch-sim=no --instr-atstart=no  --dump-every-bb=1000000  ./src/run_jagla --n_atoms 4 --n_iterations 10
+
+kcachegrind callgrind.out.1334
+

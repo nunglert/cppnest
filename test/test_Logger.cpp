@@ -7,13 +7,13 @@ void testLogger() {
     // Test 1: Logging to stdout
     std::cout << "Test 1: Logging to stdout" << std::endl;
     Logger logger_stdout;
-    logger_stdout << "This is a test log to stdout." << logger_stdout.newline();
+    logger_stdout << "This is a test log to stdout." << newline;
     logger_stdout.flush();  // Should flush stdout
 
     // Test 2: Logging to a file
     std::cout << "Test 2: Logging to a file (check 'test_log.txt')" << std::endl;
     Logger logger_file("test_log.txt");
-    logger_file << "This is a test log to a file." << logger_file.newline();
+    logger_file << "This is a test log to a file." << newline;
     logger_file.flush();  // Should flush to the file
 
     // Verify if the file was written

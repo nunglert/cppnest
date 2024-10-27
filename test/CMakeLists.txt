@@ -74,6 +74,11 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_RNG COMMAND test_RNG)
     target_link_libraries(test_RNG ${PYTHON_LIBRARIES})
 
+    add_executable(test_Logger test_Logger.cpp)
+    target_link_libraries(test_Logger Logger)
+    add_test(NAME test_Logger COMMAND test_Logger)
+    target_link_libraries(test_Logger ${PYTHON_LIBRARIES})
+
     add_executable(test_InteractionModel test_InteractionModel.cpp)
     target_link_libraries(test_InteractionModel NestedSampling)
     add_test(NAME test_InteractionModel COMMAND test_InteractionModel)

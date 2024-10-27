@@ -1,10 +1,14 @@
-#ifndef Logger_HPP
-#define Logger_HPP
+#ifndef LOGGER_HPP
+#define LOGGER_HPP
 
 #include <iostream>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <type_traits>
+
+// Forward declaration for newline function
+std::ostream& newline(std::ostream& os);
 
 class Logger {
 public:
@@ -24,16 +28,20 @@ public:
         }
     }
 
-    // Log a message
+    // Log a message (only types that are streamable to std::ostream)
     template <typename T>
-    Logger& operator<<(const T& message) {
+    typename std::enable_if_t<
+        std::is_convertible_v<decltype(std::declval<std::ostream&>() << std::declval<T>()), std::ostream&>, 
+        Logger&
+    >
+    operator<<(const T& message) {
         *log_stream_ << message;
         return *this;
     }
 
-    // Method to add a newline after a log message
-    Logger& newline() {
-        *log_stream_ << std::endl;
+    // Overload for manipulators like std::endl or newline
+    Logger& operator<<(std::ostream& (*manip)(std::ostream&)) {
+        *log_stream_ << manip;
         return *this;
     }
 
@@ -47,4 +55,10 @@ private:
     std::unique_ptr<std::ofstream> log_file_;      // File stream for file output (if needed)
 };
 
-#endif // Logger_HPP
+// Define a newline function to be used as a manipulator
+std::ostream& newline(std::ostream& os) {
+    os << '\n';
+    return os;
+}
+
+#endif // LOGGER_HPP

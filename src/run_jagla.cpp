@@ -112,11 +112,16 @@ int main(int argc, char* argv[]) {
         .default_value(1.5)
         .scan<'g', double>();
 
+    program.add_argument("--cell_min_aspect_ratio")
+        .help("Minimum aspect ratio of cell allowed during cell steps")
+        .default_value(0.9)
+        .scan<'g', double>();
+
     // Parameters specific to VolumeStepDriver
     program.add_argument("--volume_ncalls")
         .help("Number of calls for volume adjustment")
-        .default_value(10.0)
-        .scan<'g', double>();
+        .default_value(10)
+        .scan<'i', int>();
 
     program.add_argument("--volume_step_size")
         .help("Step size for volume adjustment")
@@ -143,11 +148,63 @@ int main(int argc, char* argv[]) {
         .default_value(false)
         .implicit_value(true);
 
+    // Parameters specific to StretchStepDriver
+    program.add_argument("--stretch_ncalls")
+        .help("Number of calls for stretch adjustment")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--stretch_step_size")
+        .help("Step size for stretch adjustment")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_step_size_max")
+        .help("Maximum step size for stretch adjustment")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_min_rate")
+        .help("Minimum acceptance rate for stretch adjustment")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_max_rate")
+        .help("Maximum acceptance rate for stretch adjustment")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    // Parameters specific to ShearStepDriver
+    program.add_argument("--shear_ncalls")
+        .help("Number of calls for shear adjustment")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--shear_step_size")
+        .help("Step size for shear adjustment")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_step_size_max")
+        .help("Maximum step size for shear adjustment")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_min_rate")
+        .help("Minimum acceptance rate for shear adjustment")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_max_rate")
+        .help("Maximum acceptance rate for shear adjustment")
+        .default_value(0.5)
+        .scan<'g', double>();
+
     // Parameters specific to SweepStepDriver
     program.add_argument("--sweep_ncalls")
         .help("Number of calls for atomic sweep")
-        .default_value(10.0)
-        .scan<'g', double>();
+        .default_value(10)
+        .scan<'i', int>();
 
     program.add_argument("--sweep_step_size")
         .help("Step size for atomic sweep")
@@ -220,26 +277,41 @@ int main(int argc, char* argv[]) {
     unsigned int n_atoms = program.get<unsigned int>("--n_atoms");
     unsigned int n_parallel = program.get<unsigned int>("--n_parallel");
     double min_distance = program.get<double>("--min_distance");
+    double cell_min_aspect_ratio = program.get<double>("--cell_min_aspect_ratio");
 
     // VolumeStepDriver parameters
-    double volume_ncalls = program.get<double>("--volume_ncalls");
+    int volume_ncalls = program.get<int>("--volume_ncalls");
     double volume_step_size = program.get<double>("--volume_step_size");
     double volume_step_size_max = program.get<double>("--volume_step_size_max");
     double volume_min_rate = program.get<double>("--volume_min_rate");
     double volume_max_rate = program.get<double>("--volume_max_rate");
     bool volume_flat_V_prior = program.get<bool>("--volume_flat_V_prior");
 
+    // StretchStepDriver parameters
+    int stretch_ncalls = program.get<int>("--stretch_ncalls");
+    double stretch_step_size = program.get<double>("--stretch_step_size");
+    double stretch_step_size_max = program.get<double>("--stretch_step_size_max");
+    double stretch_min_rate = program.get<double>("--stretch_min_rate");
+    double stretch_max_rate = program.get<double>("--stretch_max_rate");
+
+    // ShearStepDriver parameters
+    int shear_ncalls = program.get<int>("--shear_ncalls");
+    double shear_step_size = program.get<double>("--shear_step_size");
+    double shear_step_size_max = program.get<double>("--shear_step_size_max");
+    double shear_min_rate = program.get<double>("--shear_min_rate");
+    double shear_max_rate = program.get<double>("--stretch_max_rate");
+
     // SweepStepDriver parameters
-    double sweep_ncalls = program.get<double>("--sweep_ncalls");
+    int sweep_ncalls = program.get<int>("--sweep_ncalls");
     double sweep_step_size = program.get<double>("--sweep_step_size");
     double sweep_step_size_max = program.get<double>("--sweep_step_size_max");
     double sweep_min_rate = program.get<double>("--sweep_min_rate");
     double sweep_max_rate = program.get<double>("--sweep_max_rate");
 
     int n_iterations = program.get<int>("--n_iterations");
-    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_intervals");
-    int monitor_accrates_interval = program.get<int>("--monitor_accrates_intervals");
-    int snapshot_interval = program.get<bool>("--snapshot_intervals");
+    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
+    int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
+    int snapshot_interval = program.get<int>("--snapshot_interval");
 
     // Initialize NestedSampler with parsed arguments
     try {
@@ -260,17 +332,33 @@ int main(int argc, char* argv[]) {
             n_atoms,
             n_parallel,
             min_distance,
+            cell_min_aspect_ratio,
+
+            sweep_ncalls,
+            sweep_step_size,
+            sweep_step_size_max,
+            sweep_min_rate,
+            sweep_max_rate,
+
             volume_ncalls,
             volume_step_size,
             volume_step_size_max,
             volume_min_rate,
             volume_max_rate,
             volume_flat_V_prior,
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
+
+            stretch_ncalls,
+            stretch_step_size,
+            stretch_step_size_max,
+            stretch_min_rate,
+            stretch_max_rate,
+
+            shear_ncalls,
+            shear_step_size,
+            shear_step_size_max,
+            shear_min_rate,
+            shear_max_rate,
+
             adjust_stepsize_interval,
             monitor_accrates_interval,
             snapshot_interval

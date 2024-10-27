@@ -58,6 +58,7 @@ void testNestedSampler() {
     int n_atoms = 4;
     int n_parallel = 1;
     double min_distance = 1.5;
+    double cell_min_aspect_ratio = 0.9;
 
     // VolumeStepDriver parameters
     double volume_ncalls = 10;
@@ -66,6 +67,20 @@ void testNestedSampler() {
     double volume_min_rate = 0.2;
     double volume_max_rate = 0.5;
     bool volume_flat_V_prior = false;
+
+    // StretchStepDriver parameters
+    double stretch_ncalls = 10;
+    double stretch_step_size = 0.1;
+    double stretch_step_size_max = 1.0;
+    double stretch_min_rate = 0.2;
+    double stretch_max_rate = 0.5;
+
+    // ShearStepDriver parameters
+    double shear_ncalls = 10;
+    double shear_step_size = 0.1;
+    double shear_step_size_max = 1.0;
+    double shear_min_rate = 0.2;
+    double shear_max_rate = 0.5;
 
     // SweepStepDriver parameters
     double sweep_ncalls = 10;
@@ -96,17 +111,34 @@ void testNestedSampler() {
         n_atoms,
         n_parallel,
         min_distance,
+        cell_min_aspect_ratio,
+
+        // SweepStepDriver parameters
+        sweep_ncalls,
+        sweep_step_size,
+        sweep_step_size_max,
+        sweep_min_rate,
+        sweep_max_rate,
+        // VolumeStepDriver parameters
         volume_ncalls,
         volume_step_size,
         volume_step_size_max,
         volume_min_rate,
         volume_max_rate,
         volume_flat_V_prior,
-        sweep_ncalls,
-        sweep_step_size,
-        sweep_step_size_max,
-        sweep_min_rate,
-        sweep_max_rate,
+        // StretchStepDriver parameters
+        stretch_ncalls,
+        stretch_step_size,
+        stretch_step_size_max,
+        stretch_min_rate,
+        stretch_max_rate,
+        // ShearStepDriver parameters
+        shear_ncalls,
+        shear_step_size,
+        shear_step_size_max,
+        shear_min_rate,
+        shear_max_rate,
+
         adjust_stepsize_interval,
         monitor_accrates_interval,
         snapshot_interval
@@ -160,22 +192,37 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     int n_walkers = 50;
     int n_atoms = 4;
     double min_distance = 1.5;
-    
+    double cell_min_aspect_ratio = 0.9;
+
     // VolumeStepDriver parameters
-    double volume_ncalls = 10.0;
-    double volume_step_size = 1.0;
-    double volume_step_size_max = 2.0;
+    double volume_ncalls = 10;
+    double volume_step_size = 0.1;
+    double volume_step_size_max = 1.0;
     double volume_min_rate = 0.2;
     double volume_max_rate = 0.5;
     bool volume_flat_V_prior = false;
 
+    // StretchStepDriver parameters
+    double stretch_ncalls = 10;
+    double stretch_step_size = 0.1;
+    double stretch_step_size_max = 1.0;
+    double stretch_min_rate = 0.2;
+    double stretch_max_rate = 0.5;
+
+    // ShearStepDriver parameters
+    double shear_ncalls = 10;
+    double shear_step_size = 0.1;
+    double shear_step_size_max = 1.0;
+    double shear_min_rate = 0.2;
+    double shear_max_rate = 0.5;
+
     // SweepStepDriver parameters
-    double sweep_ncalls = 10.0;
-    double sweep_step_size = 0.1;
-    double sweep_step_size_max = 1.0;
+    double sweep_ncalls = 10;
+    double sweep_step_size = 1.0;
+    double sweep_step_size_max = 5.0;
     double sweep_min_rate = 0.2;
     double sweep_max_rate = 0.5;
-
+    
     int adjust_stepsize_interval = 100;
     int monitor_accrates_interval = 10;
     bool snapshot_interval = true;
@@ -198,17 +245,34 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         n_atoms,
         n_parallel,
         min_distance,
+        cell_min_aspect_ratio,
+
+        // SweepStepDriver parameters
+        sweep_ncalls,
+        sweep_step_size,
+        sweep_step_size_max,
+        sweep_min_rate,
+        sweep_max_rate,
+        // VolumeStepDriver parameters
         volume_ncalls,
         volume_step_size,
         volume_step_size_max,
         volume_min_rate,
         volume_max_rate,
         volume_flat_V_prior,
-        sweep_ncalls,
-        sweep_step_size,
-        sweep_step_size_max,
-        sweep_min_rate,
-        sweep_max_rate,
+        // StretchStepDriver parameters
+        stretch_ncalls,
+        stretch_step_size,
+        stretch_step_size_max,
+        stretch_min_rate,
+        stretch_max_rate,
+        // ShearStepDriver parameters
+        shear_ncalls,
+        shear_step_size,
+        shear_step_size_max,
+        shear_min_rate,
+        shear_max_rate,
+
         adjust_stepsize_interval,
         monitor_accrates_interval,
         snapshot_interval

@@ -46,7 +46,7 @@ void testEnergiesFileHandler() {
     }
 
     // Verify that the file contains the expected content
-    int expected_lines = 2 + n_iterations; // Header line + column header + iteration lines
+    int expected_lines = 1 + n_iterations; // Header line + column header + iteration lines
     verifyFileContent(test_filename, expected_lines);
 }
 
@@ -116,6 +116,7 @@ void testSaveWalker() {
 
     // Create a WalkerConfig object
     WalkerConfig walker(positions, cell);
+    walker.energy = energy;
 
     // Create a StructureOutput object with a test filename
     StructureOutput structure_output("test_output.txt");

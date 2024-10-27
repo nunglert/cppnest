@@ -6,6 +6,17 @@
 #include "RNG.hpp"
 #include <valgrind/callgrind.h>
 
+// Function to parse a comma-separated string into a vector of doubles
+std::vector<double> parse_pressures(const std::string& value) {
+    std::vector<double> pressures;
+    std::istringstream iss(value);
+    std::string item;
+    while (std::getline(iss, item, ',')) {
+        pressures.push_back(std::stod(item));
+    }
+    return pressures;
+}
+
 // Function to print parsed arguments
 void printAllArguments(const argparse::ArgumentParser& program, const std::vector<std::string>& argument_names) {
     std::cout << "Parsed Parameters:" << std::endl;
@@ -52,10 +63,9 @@ int main(int argc, char* argv[]) {
         .default_value(100)
         .scan<'i', int>();
 
-    program.add_argument("--pressure")
-        .help("Pressure for JaglaModel")
-        .default_value(1.0)
-        .scan<'g', double>();
+    program.add_argument("--pressures")
+        .help("Pressures (comma-separated)")
+        .default_value(std::string("0.0,1.0,2.0,3.0,4.0"));
 
     program.add_argument("--step_adjust_factor")
         .help("Step size adjustment factor")
@@ -82,6 +92,11 @@ int main(int argc, char* argv[]) {
         .default_value(100.0)
         .scan<'g', double>();
 
+    program.add_argument("--n_replicas")
+        .help("Number of replicas in the simulation")
+        .default_value(static_cast<unsigned int>(2))
+        .scan<'i', unsigned int>();
+
     program.add_argument("--n_walkers")
         .help("Number of walkers in the simulation")
         .default_value(static_cast<unsigned int>(100))
@@ -89,7 +104,7 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--n_atoms")
         .help("Number of atoms in the simulation")
-        .default_value(static_cast<unsigned int>(64))
+        .default_value(static_cast<unsigned int>(8))
         .scan<'i', unsigned int>();
 
     program.add_argument("--n_parallel")
@@ -102,11 +117,16 @@ int main(int argc, char* argv[]) {
         .default_value(1.5)
         .scan<'g', double>();
 
+    program.add_argument("--cell_min_aspect_ratio")
+        .help("Minimum cell aspect ratio for shear/stretch steps")
+        .default_value(0.9)
+        .scan<'g', double>();
+
     // Parameters specific to VolumeStepDriver
     program.add_argument("--volume_ncalls")
         .help("Number of calls for volume adjustment")
-        .default_value(10.0)
-        .scan<'g', double>();
+        .default_value(10)
+        .scan<'i', int>();
 
     program.add_argument("--volume_step_size")
         .help("Step size for volume adjustment")
@@ -133,11 +153,63 @@ int main(int argc, char* argv[]) {
         .default_value(false)
         .implicit_value(true);
 
+    // Parameters specific to StretchStepDriver
+    program.add_argument("--stretch_ncalls")
+        .help("Number of calls for stretch adjustment")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--stretch_step_size")
+        .help("Step size for stretch adjustment")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_step_size_max")
+        .help("Maximum step size for stretch adjustment")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_min_rate")
+        .help("Minimum acceptance rate for stretch adjustment")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--stretch_max_rate")
+        .help("Maximum acceptance rate for stretch adjustment")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    // Parameters specific to ShearStepDriver
+    program.add_argument("--shear_ncalls")
+        .help("Number of calls for shear adjustment")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--shear_step_size")
+        .help("Step size for shear adjustment")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_step_size_max")
+        .help("Maximum step size for shear adjustment")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_min_rate")
+        .help("Minimum acceptance rate for shear adjustment")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--shear_max_rate")
+        .help("Maximum acceptance rate for shear adjustment")
+        .default_value(0.5)
+        .scan<'g', double>();
+
     // Parameters specific to SweepStepDriver
     program.add_argument("--sweep_ncalls")
         .help("Number of calls for atomic sweep")
-        .default_value(10.0)
-        .scan<'g', double>();
+        .default_value(10)
+        .scan<'i', int>();
 
     program.add_argument("--sweep_step_size")
         .help("Step size for atomic sweep")
@@ -196,46 +268,62 @@ int main(int argc, char* argv[]) {
     // Extract arguments
     std::string working_dir = program.get<std::string>("--working_dir");
     int walklength = program.get<int>("--walklength");
-    double pressure = program.get<double>("--pressure");
+    std::vector<double> pressures = parse_pressures(program.get<std::string>("--pressures"));
     double step_adjust_factor = program.get<double>("--step_adjust_factor");
     int n_samples_per_move_type = program.get<int>("--n_samples_per_move_type");
     unsigned int rng_seed = program.get<unsigned int>("--rng_seed");
     double min_volume_per_atom = program.get<double>("--min_volume_per_atom");
     double max_volume_per_atom = program.get<double>("--max_volume_per_atom");
+
+    // unsigned int n_replicas = program.get<unsigned int>("--n_replicas");
     unsigned int n_walkers = program.get<unsigned int>("--n_walkers");
     unsigned int n_atoms = program.get<unsigned int>("--n_atoms");
     unsigned int n_parallel = program.get<unsigned int>("--n_parallel");
     double min_distance = program.get<double>("--min_distance");
+    double cell_min_aspect_ratio = program.get<double>("--cell_min_aspect_ratio");
 
     // VolumeStepDriver parameters
-    double volume_ncalls = program.get<double>("--volume_ncalls");
+    double volume_ncalls = program.get<int>("--volume_ncalls");
     double volume_step_size = program.get<double>("--volume_step_size");
     double volume_step_size_max = program.get<double>("--volume_step_size_max");
     double volume_min_rate = program.get<double>("--volume_min_rate");
     double volume_max_rate = program.get<double>("--volume_max_rate");
     bool volume_flat_V_prior = program.get<bool>("--volume_flat_V_prior");
 
+    // StretchStepDriver parameters
+    double stretch_ncalls = program.get<int>("--stretch_ncalls");
+    double stretch_step_size = program.get<double>("--stretch_step_size");
+    double stretch_step_size_max = program.get<double>("--stretch_step_size_max");
+    double stretch_min_rate = program.get<double>("--stretch_min_rate");
+    double stretch_max_rate = program.get<double>("--stretch_max_rate");
+
+    // ShearStepDriver parameters
+    double shear_ncalls = program.get<int>("--shear_ncalls");
+    double shear_step_size = program.get<double>("--shear_step_size");
+    double shear_step_size_max = program.get<double>("--shear_step_size_max");
+    double shear_min_rate = program.get<double>("--shear_min_rate");
+    double shear_max_rate = program.get<double>("--stretch_max_rate");
+
     // SweepStepDriver parameters
-    double sweep_ncalls = program.get<double>("--sweep_ncalls");
+    double sweep_ncalls = program.get<int>("--sweep_ncalls");
     double sweep_step_size = program.get<double>("--sweep_step_size");
     double sweep_step_size_max = program.get<double>("--sweep_step_size_max");
     double sweep_min_rate = program.get<double>("--sweep_min_rate");
     double sweep_max_rate = program.get<double>("--sweep_max_rate");
 
     int n_iterations = program.get<int>("--n_iterations");
-    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_intervals");
-    int monitor_accrates_interval = program.get<int>("--monitor_accrates_intervals");
-    int snapshot_interval = program.get<bool>("--snapshot_intervals");
+    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
+    int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
+    int snapshot_interval = program.get<int>("--snapshot_interval");
     
-    cout << rng_seed << endl;
     // Initialize NestedSampler with parsed arguments
     try {
         ReplicaNestedSampler sampler(
-            2,
+            rng_seed,
+            // n_replicas,
             n_iterations,
             walklength,
-            pressure,
-            0.1,
+            pressures,
             step_adjust_factor,
             n_samples_per_move_type,
             min_volume_per_atom,
@@ -244,17 +332,33 @@ int main(int argc, char* argv[]) {
             n_atoms,
             n_parallel,
             min_distance,
+            cell_min_aspect_ratio,
+
+            sweep_ncalls,
+            sweep_step_size,
+            sweep_step_size_max,
+            sweep_min_rate,
+            sweep_max_rate,
+            
             volume_ncalls,
             volume_step_size,
             volume_step_size_max,
             volume_min_rate,
             volume_max_rate,
             volume_flat_V_prior,
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
+
+            stretch_ncalls,
+            stretch_step_size,
+            stretch_step_size_max,
+            stretch_min_rate,
+            stretch_max_rate,
+
+            shear_ncalls,
+            shear_step_size,
+            shear_step_size_max,
+            shear_min_rate,
+            shear_max_rate,
+
             adjust_stepsize_interval,
             monitor_accrates_interval,
             snapshot_interval

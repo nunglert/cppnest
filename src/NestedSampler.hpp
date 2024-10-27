@@ -44,6 +44,7 @@ private:
     int n_parallel;
     double emax_;                                // Maximum energy in the current iteration
     double min_distance_;
+    double cell_min_aspect_ratio_;
 
     int adjust_stepsize_interval_;         // Interval to adjust stepsizes
     int monitor_accrates_interval_;         // Interval to adjust stepsizes
@@ -72,19 +73,33 @@ public:
         unsigned int n_atoms,
         unsigned int n_parallel,
         double min_distance,
+        double cell_min_aspect_ratio,
+
+        // SweepStepDriver parameters
+        int sweep_ncalls,
+        double sweep_step_size,
+        double sweep_step_size_max,
+        double sweep_min_rate,
+        double sweep_max_rate,
         // VolumeStepDriver parameters
-        double volume_ncalls,
+        int volume_ncalls,
         double volume_step_size,
         double volume_step_size_max,
         double volume_min_rate,
         double volume_max_rate,
         bool volume_flat_V_prior,
-        // SweepStepDriver parameters
-        double sweep_ncalls,
-        double sweep_step_size,
-        double sweep_step_size_max,
-        double sweep_min_rate,
-        double sweep_max_rate,
+        // StretchStepDriver parameters
+        int stretch_ncalls,
+        double stretch_step_size,
+        double stretch_step_size_max,
+        double stretch_min_rate,
+        double stretch_max_rate,
+        // ShearStepDriver parameters
+        int shear_ncalls,
+        double shear_step_size,
+        double shear_step_size_max,
+        double shear_min_rate,
+        double shear_max_rate,
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
@@ -135,35 +150,65 @@ public:
                 n_parallel
             );
 
-            // Initialize VolumeStepDriver for this handler
-            auto volume_step = std::make_shared<VolumeStepDriver>(
-                jagla_model_,
-                volume_ncalls,
-                volume_step_size,
-                volume_step_size_max,
-                volume_min_rate,
-                volume_max_rate,
-                *rng_,
-                volume_flat_V_prior,
-                min_volume_per_atom,
-                max_volume_per_atom
-            );
+            if (sweep_ncalls > 0) {
+                auto sweep_step = std::make_shared<SweepStepDriver>(
+                    jagla_model_,
+                    sweep_ncalls,
+                    sweep_step_size,
+                    sweep_step_size_max,
+                    sweep_min_rate,
+                    sweep_max_rate,
+                    *rng_,
+                    n_atoms
+                );
+                handler.register_move(sweep_step);
+            }
 
-            // Initialize SweepStepDriver for this handler
-            auto sweep_step = std::make_shared<SweepStepDriver>(
-                jagla_model_,
-                sweep_ncalls,
-                sweep_step_size,
-                sweep_step_size_max,
-                sweep_min_rate,
-                sweep_max_rate,
-                *rng_,
-                n_atoms
-            );
+            if (volume_ncalls > 0) {
+                auto volume_step = std::make_shared<VolumeStepDriver>(
+                    jagla_model_,
+                    volume_ncalls,
+                    volume_step_size,
+                    volume_step_size_max,
+                    volume_min_rate,
+                    volume_max_rate,
+                    *rng_,
+                    volume_flat_V_prior,
+                    min_volume_per_atom,
+                    max_volume_per_atom
+                );
+                handler.register_move(volume_step);
+            }
+
+            if (stretch_ncalls > 0) {
+                auto stretch_step = std::make_shared<StretchStepDriver>(
+                    jagla_model_,
+                    volume_step_size,
+                    volume_step_size,
+                    volume_step_size_max,
+                    volume_min_rate,
+                    volume_max_rate,
+                    *rng_,
+                    cell_min_aspect_ratio
+                );
+                handler.register_move(stretch_step);
+            }
+
+            if (shear_ncalls > 0) {
+                auto shear_step = std::make_shared<ShearStepDriver>(
+                    jagla_model_,
+                    volume_step_size,
+                    volume_step_size,
+                    volume_step_size_max,
+                    volume_min_rate,
+                    volume_max_rate,
+                    *rng_,
+                    cell_min_aspect_ratio
+                );
+                handler.register_move(shear_step);
+            }
 
             // Register steps with the handler
-            handler.register_move(volume_step);
-            handler.register_move(sweep_step);
             handler.initialize();
 
             // Add this handler to the vector
@@ -255,6 +300,7 @@ public:
         for (const auto& driver : handlers_[0].step_drivers) {
             out << std::setw(column_width) << driver->get_name();
         }
+        out << newline;
 
         VectorXd total_rates(handlers_[0].num_steps);
         total_rates.setZero();
@@ -269,11 +315,12 @@ public:
         for (double rate : total_rates) {
             out << std::setw(column_width) << rate;
         }
+        out << newline;
     }
 
     // Function to adjust stepsizes based on acceptance rates
     void adjustStepSizes() {
-        out << "... Adjusting stepsizes";
+        out << "... Adjusting stepsizes" << newline;
 
         auto num_steps = handlers_[0].num_steps;
         // Compute average step sizes from parallel MCMCHandlers
@@ -320,21 +367,21 @@ public:
 
     // Run the nested sampling process
     void run(int max_iterations) {
-        cout << "... Initializing walkers" << endl;
+        out << "... Initializing walkers" << newline;
         initializeWalkers(); 
 
-        cout << "... Starting nested sampling loop" << endl;
+        out << "... Starting nested sampling loop" << newline;
         for (int i = 0; i < max_iterations; ++i) {
             // nsIteration_serial();
             nsIteration();
 
             if (i > 100 && checkConvergence()) {
-                out << "Convergence reached after " << i << " iterations.";
+                out << "Convergence reached after " << i << " iterations." << newline;
                 break;
             }
         }
 
-        out << "Nested sampling completed.";
+        out << "Nested sampling completed." << newline;
     }
 
     const std::vector<WalkerConfig>& get_walkers() const {

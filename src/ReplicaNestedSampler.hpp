@@ -22,11 +22,10 @@ public:
     
     // Constructor for ReplicaNestedSampler
     ReplicaNestedSampler(
-        int num_samplers,
+        int rng_seed,
         int max_iterations,
         int walklength,
-        double base_pressure,
-        double pressure_increment,
+        vector<double> pressures,
         double step_adjust_factor,
         double n_samples_per_move_type,
         double min_volume_per_atom,
@@ -35,24 +34,43 @@ public:
         unsigned int n_atoms,
         unsigned int n_parallel,
         double min_distance,
-        double volume_ncalls,
+        double cell_min_aspect_ratio,
+
+        // VolumeStepDriver parameters
+        int volume_ncalls,
         double volume_step_size,
         double volume_step_size_max,
         double volume_min_rate,
         double volume_max_rate,
         bool volume_flat_V_prior,
-        double sweep_ncalls,
+        // SweepStepDriver parameters
+        int sweep_ncalls,
         double sweep_step_size,
         double sweep_step_size_max,
         double sweep_min_rate,
         double sweep_max_rate,
+        // StretchStepDriver parameters
+        int stretch_ncalls,
+        double stretch_step_size,
+        double stretch_step_size_max,
+        double stretch_min_rate,
+        double stretch_max_rate,
+        // ShearStepDriver parameters
+        int shear_ncalls,
+        double shear_step_size,
+        double shear_step_size_max,
+        double shear_min_rate,
+        double shear_max_rate,
+
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
         bool snapshot_interval
     ) 
-        : num_samplers_(num_samplers), max_iterations_(max_iterations) 
+        : max_iterations_(max_iterations) 
     {   
-        unsigned int requested_cores = n_parallel * num_samplers;
+        num_samplers_ = pressures.size();
+
+        unsigned int requested_cores = n_parallel * num_samplers_;
         unsigned int max_threads = std::thread::hardware_concurrency();
         if (requested_cores <= max_threads) {
             omp_set_num_threads(requested_cores);
@@ -70,8 +88,8 @@ public:
 
         // Initialize NestedSampler instances with different pressures and seeds
         for (int i = 0; i < num_samplers_; ++i) {
-            double pressure = base_pressure + i * pressure_increment;  // Unique pressure for each sampler
-            unsigned int rng_seed = 42 + i;  // Unique RNG seed for each sampler
+            double pressure = pressures[i];  // Unique pressure for each sampler
+            unsigned int seed = rng_seed + i;  // Unique RNG seed for each sampler
 
             // Construct unique filenames for each simulation
             std::string out_file = "ns_" + std::to_string(i) + ".out";
@@ -90,24 +108,41 @@ public:
                 pressure,
                 step_adjust_factor,
                 n_samples_per_move_type,
-                rng_seed,
+                seed,
                 min_volume_per_atom,
                 max_volume_per_atom,
                 n_walkers,
                 n_atoms,
                 n_parallel,
                 min_distance,
+                cell_min_aspect_ratio,
+
+                // SweepStepDriver parameters
+                sweep_ncalls,
+                sweep_step_size,
+                sweep_step_size_max,
+                sweep_min_rate,
+                sweep_max_rate,
+                // VolumeStepDriver parameters
                 volume_ncalls,
                 volume_step_size,
                 volume_step_size_max,
                 volume_min_rate,
                 volume_max_rate,
                 volume_flat_V_prior,
-                sweep_ncalls,
-                sweep_step_size,
-                sweep_step_size_max,
-                sweep_min_rate,
-                sweep_max_rate,
+                // StretchStepDriver parameters
+                stretch_ncalls,
+                stretch_step_size,
+                stretch_step_size_max,
+                stretch_min_rate,
+                stretch_max_rate,
+                // ShearStepDriver parameters
+                shear_ncalls,
+                shear_step_size,
+                shear_step_size_max,
+                shear_min_rate,
+                shear_max_rate,
+
                 adjust_stepsize_interval,
                 monitor_accrates_interval,
                 snapshot_interval
@@ -121,7 +156,7 @@ public:
 
     // Function to run all NestedSampler simulations in parallel
     void run_all() {
-
+        
         for (int i_ns_step = 0; i_ns_step < max_iterations_; i_ns_step++) {
             #pragma omp parallel for num_threads(num_samplers_)
             for (int i = 0; i < num_samplers_; ++i) {
