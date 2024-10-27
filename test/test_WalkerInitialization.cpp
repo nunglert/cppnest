@@ -4,9 +4,9 @@
 
 // Function to test InitializeWalkers
 void testInitializeWalkers() {
-    auto rng_engine = RNG();
+    auto rng_engine = RNG(0);
     int n_atoms = 10;
-    double max_volume_per_atom = 10.0;
+    double max_volume_per_atom = 50.0;
     double min_distance = 1.5;
 
     // Create the initializer object

@@ -1,67 +1,92 @@
 #include <iostream>
 #include <vector>
-#include <algorithm>
-#include <numeric>
-#include <cmath>
+#include <random>
+#include <omp.h>
 #include <chrono>
 
-// Function that generates a large vector of random numbers
-std::vector<double> generate_random_numbers(size_t count) {
-    std::vector<double> numbers(count);
-    for (size_t i = 0; i < count; ++i) {
-        numbers[i] = static_cast<double>(rand()) / RAND_MAX;
-    }
-    return numbers;
-}
+// Simple data structure that represents the object being modified
+struct DataObject {
+    double value;  // A simple value that will be modified
 
-// Function that performs a computationally intensive task
-double compute_heavy_task(const std::vector<double>& numbers) {
-    double result = 0.0;
-    for (size_t i = 0; i < numbers.size(); ++i) {
-        for (size_t j = 0; j < numbers.size(); ++j) {
-            // Some expensive computation
-            result += std::sin(numbers[i]) * std::cos(numbers[j]);
+    DataObject() : value(0.0) {}
+};
+
+// Simulates a computation task, modifying a DataObject
+class Handler {
+public:
+    Handler(int id) : id_(id) {}
+
+    // Simulates some work that modifies a DataObject
+    void perform_task(int num_iterations, DataObject& data) {
+        std::mt19937 rng(id_);  // Initialize random generator with a unique seed
+        std::uniform_real_distribution<> dist(0.0, 1.0);
+
+        double result = 0.0;
+        for (int i = 0; i < num_iterations; ++i) {
+            result += dist(rng);  // Simulate some random work
         }
+
+        // Modify the DataObject instance
+        data.value += result;
+
+        std::cout << "Handler " << id_ << " completed task with result: " << result << "\n";
     }
-    return result;
-}
 
-// Function to sort a vector
-void sort_numbers(std::vector<double>& numbers) {
-    std::sort(numbers.begin(), numbers.end());
-}
-
-// Function that calculates the mean of the numbers
-double calculate_mean(const std::vector<double>& numbers) {
-    double sum = std::accumulate(numbers.begin(), numbers.end(), 0.0);
-    return sum / numbers.size();
-}
+private:
+    int id_;  // Unique identifier for this handler
+};
 
 int main() {
-    // Timing the code execution
-    auto start = std::chrono::high_resolution_clock::now();
+    int n_parallel = 4;           // Number of parallel handlers
+    int num_iterations = 1000000; // Number of iterations for each handler's task
 
-    // Generate random numbers
-    size_t num_elements = 1000;
-    std::vector<double> numbers = generate_random_numbers(num_elements);
+    // Create a vector of handlers
+    std::vector<Handler> handlers;
+    for (int i = 0; i < n_parallel; ++i) {
+        handlers.emplace_back(i);
+    }
 
-    // Perform some heavy computations
-    double heavy_result = compute_heavy_task(numbers);
+    // Create a vector of DataObject instances, one for each handler
+    std::vector<DataObject> data_objects(n_parallel);
 
-    // Sort the numbers
-    sort_numbers(numbers);
+    // Measure parallel execution time
+    auto start_parallel = std::chrono::high_resolution_clock::now();
 
-    // Calculate the mean of the numbers
-    double mean = calculate_mean(numbers);
+    // Parallelize the loop using OpenMP
+    #pragma omp parallel for num_threads(n_parallel)
+    for (int i = 0; i < n_parallel; ++i) {
+        handlers[i].perform_task(num_iterations, data_objects[i]);  // Each handler modifies its own DataObject
+    }
 
-    // Output the results
-    std::cout << "Heavy computation result: " << heavy_result << std::endl;
-    std::cout << "Mean of numbers: " << mean << std::endl;
+    auto end_parallel = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> parallel_duration = end_parallel - start_parallel;
+    std::cout << "Parallel execution took " << parallel_duration.count() << " seconds.\n";
 
-    // Timing the end of code execution
-    auto end = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<double> duration = end - start;
-    std::cout << "Execution Time: " << duration.count() << " seconds" << std::endl;
+    // Output results for each DataObject after parallel execution
+    for (int i = 0; i < n_parallel; ++i) {
+        std::cout << "DataObject " << i << " value after parallel execution: " << data_objects[i].value << "\n";
+    }
+
+    // Reset the DataObjects for serial execution
+    for (auto& data : data_objects) {
+        data.value = 0.0;
+    }
+
+    // Measure serial execution time for comparison
+    auto start_serial = std::chrono::high_resolution_clock::now();
+
+    for (int i = 0; i < n_parallel; ++i) {
+        handlers[i].perform_task(num_iterations, data_objects[i]);  // Each handler modifies its own DataObject serially
+    }
+
+    auto end_serial = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> serial_duration = end_serial - start_serial;
+    std::cout << "Serial execution took " << serial_duration.count() << " seconds.\n";
+
+    // Output results for each DataObject after serial execution
+    for (int i = 0; i < n_parallel; ++i) {
+        std::cout << "DataObject " << i << " value after serial execution: " << data_objects[i].value << "\n";
+    }
 
     return 0;
 }

@@ -31,6 +31,8 @@ cmake_minimum_required(VERSION 3.12)
     if(NOT CMAKE_BUILD_TYPE)
         set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build (Debug, Release, etc.)" FORCE)
     endif()
+    message(STATUS "Building type: ${CMAKE_BUILD_TYPE}")
+
 
 # configure CMAKE_BUILD_TYPE=DEBUG to use AddressSanitizer (ASAN) for supported compilers
     option(ENABLE_ASAN "Enable AddressSanitizer" ON)
@@ -69,6 +71,8 @@ cmake_minimum_required(VERSION 3.12)
     #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
     #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
     # )
+    find_package(OpenMP REQUIRED)
+
     find_library(CLERI_LIBRARY NAMES cleri REQUIRED)
     find_library(PCRE2_LIBRARY NAMES pcre2-8 REQUIRED)
     if (CLERI_LIBRARY)

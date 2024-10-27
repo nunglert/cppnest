@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(NestedSampler INTERFACE)
     target_include_directories(NestedSampler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+    target_link_libraries(NestedSampler INTERFACE Threads::Threads)
 
     add_library(MCMCHandler INTERFACE)
     target_include_directories(MCMCHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
@@ -51,7 +52,8 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(run ReplicaExchange Threads::Threads)
 
     add_executable(run_jagla run_jagla.cpp)
-    target_link_libraries(run NestedSampler Threads::Threads)
+    target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
+    target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS})
 
 # tests
 

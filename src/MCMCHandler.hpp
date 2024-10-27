@@ -16,17 +16,19 @@ public:
     // Constructor with adjustment factor
     StepsizeHandler(
         RNG& rng_engine,
-        int adjust_step_factor
+        double adjust_step_factor,
+        int n_samples_per_move_type
     )
     : 
     rng_engine(rng_engine),
-    adjust_step_factor_(adjust_step_factor)
+    adjust_step_factor_(adjust_step_factor),
+    n_samples_per_move_type_(n_samples_per_move_type)
     {
 
     }
 
     // Function to adjust step size based on the acceptance rate
-    void adjust(std::shared_ptr<StepDriverBase> move, double acc_rate) {
+    bool adjust(std::shared_ptr<StepDriverBase> move, double acc_rate) {
         // Get the current step size, min/max rates, and adjustment factor
         // auto acc_rate = move->calculate_acceptance_rate();
         move->reset_statistics();
@@ -44,7 +46,7 @@ public:
             current_step_size *= adjust_step_factor_;
         } else {
             // If the acceptance rate is within the range, no adjustment needed
-            return;
+            return true;
         }
 
         // Ensure step size doesn't exceed the max allowable size
@@ -59,7 +61,11 @@ public:
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
-        cout << "Adjusted " << move->name << " to " << move->step_size << endl;
+        cout << "Adjusted " << move->name 
+             << " to " << move->step_size 
+             << " (rate: " << acc_rate << ")"
+             << endl;
+        return false;
     }
 
     // Full auto-adjust function
@@ -95,10 +101,11 @@ public:
 
 
             // Compute the acceptance rate
-            double acceptance_rate = (total_tried > 0) ? (total_accepted / total_tried) : 0.0;
+            double acceptance_rate = total_accepted / total_tried;
 
             // Adjust the step size based on the collected acceptance rate
-            adjust(step_driver, acceptance_rate);
+            // adjust(step_driver, acceptance_rate)
+            if (adjust(step_driver, acceptance_rate))  break;
 
             // Increment iteration count
             iteration++;
@@ -109,27 +116,77 @@ private:
     RNG& rng_engine;
     int max_iterations_ = 50;
     double min_threshold = 1.e-12;
-    int adjust_step_factor_; // Factor to adjust step size (e.g., 2 would mean doubling or halving)
+    double adjust_step_factor_;
     int n_samples_per_move_type_ = 10;
 };
 
 class MCMCHandler {
 public:
     vector<shared_ptr<StepDriverBase>> step_drivers;
-    RNG& rng_engine;
+    RNG rng_engine;
     int walklength;
+    std::vector<double> probabilities;
+    int num_steps = 0;
+
+    MCMCHandler() {}
 
     MCMCHandler(
-        RNG& rng_engine,
-        int walklength
+        RNG rng_engine,
+        int walklength,
+        int n_parallel
     ) 
     : 
     step_drivers(),
-    rng_engine(rng_engine),
-    walklength(walklength)
+    rng_engine(std::move(rng_engine)),
+    walklength(walklength / n_parallel)
     {
-
+        if (walklength % n_parallel != 0) {
+            throw runtime_error("walklength needs to be divisible by n_parallel!");
+        }
     }
+
+    // Copy assignment Operator
+    MCMCHandler& operator=(const MCMCHandler& other) noexcept {
+        if (this != &other) {
+            // Move the vector of shared_ptr
+            // cout << "Move assignment called" << endl;
+            step_drivers = other.step_drivers;
+
+            // Transfer other resources
+            rng_engine = other.rng_engine;
+            walklength = other.walklength;
+            probabilities = other.probabilities;
+            num_steps = other.num_steps;
+        }
+        return *this;
+    }
+    
+    // Move Constructor
+    MCMCHandler(MCMCHandler&& other) noexcept
+        : step_drivers(std::move(other.step_drivers)),  // Move the vector of shared_ptr
+          rng_engine(std::move(other.rng_engine)),  // Reference, no move needed
+          walklength(other.walklength),
+          probabilities(std::move(other.probabilities)),
+          num_steps(other.num_steps)
+    {
+        // cout << "Move constructor called" << endl;
+        // Transfer any additional state if needed
+    }
+
+    // Move Assignment Operator
+    // MCMCHandler& operator=(MCMCHandler&& other) noexcept {
+    //     if (this != &other) {
+    //         // Move the vector of shared_ptr
+    //         cout << "Move assignment called" << endl;
+    //         step_drivers = other.step_drivers;
+
+    //         // Transfer other resources
+    //         rng_engine = std::move(other.rng_engine);
+    //         walklength = other.walklength;
+    //         probabilities = other.probabilities;
+    //     }
+    //     return *this;
+    // }
 
     // Function to register a new move (step driver)
     void register_move(shared_ptr<StepDriverBase> move) {
@@ -143,6 +200,7 @@ public:
         // First, sum all the n_calls from the step drivers
         for (const auto& driver : step_drivers) {
             total_n_calls += driver->n_calls;
+            num_steps += 1;
         }
 
         // Now, compute the probabilities for each driver
@@ -183,29 +241,25 @@ public:
     //     }
     // }
 
-     void print_acc_rates() const {
-        const int column_width = 15; // Set column width for alignment
-
-        // Print the names of the step types
-        std::cout << "Step Types: ";
+    VectorXd compute_acc_rates() const {
+        VectorXd acc_rates(num_steps);
+        int index = 0;
         for (const auto& driver : step_drivers) {
-            std::cout << std::setw(column_width) << driver->get_name();
+            acc_rates(index++) = driver->calculate_acceptance_rate(); 
         }
-        std::cout << std::endl;
+        return acc_rates;
+    }
 
-        // Print the acceptance rates
-        std::cout << "Acc. Rates: ";
-        std::cout << std::fixed << std::setprecision(4);
-
+    VectorXd get_step_sizes() const {
+        VectorXd step_sizes(num_steps);
+        int index = 0;
         for (const auto& driver : step_drivers) {
-            double acc_rate = driver->calculate_acceptance_rate(); // No conversion to percentage
-            std::cout << std::setw(column_width) << acc_rate;
+            step_sizes(index++) = driver->step_size;
         }
-        std::cout << std::endl;
+        return step_sizes;
     }
 
 private:
-    std::vector<double> probabilities;
 
     // Helper function to select a step driver based on the calculated probabilities
     int select_step() {

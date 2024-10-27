@@ -54,7 +54,12 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--step_adjust_factor")
         .help("Step size adjustment factor")
-        .default_value(2)
+        .default_value(1.5)
+        .scan<'g', double>();
+
+    program.add_argument("--n_samples_per_move_type")
+        .help("Number of samples for stepsize adjustment")
+        .default_value(100)
         .scan<'i', int>();
 
     program.add_argument("--rng_seed")
@@ -74,13 +79,18 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--n_walkers")
         .help("Number of walkers in the simulation")
-        .default_value(100)
-        .scan<'i', int>();
+        .default_value(static_cast<unsigned int>(100))
+        .scan<'i', unsigned int>();
 
     program.add_argument("--n_atoms")
         .help("Number of atoms in the simulation")
-        .default_value(64)
-        .scan<'i', int>();
+        .default_value(static_cast<unsigned int>(64))
+        .scan<'i', unsigned int>();
+
+    program.add_argument("--n_parallel")
+        .help("Number of atoms in the simulation")
+        .default_value(static_cast<unsigned int>(1))
+        .scan<'i', unsigned int>();
 
     program.add_argument("--min_distance")
         .help("Minimum distance between atoms")
@@ -163,12 +173,14 @@ int main(int argc, char* argv[]) {
     std::string energies_file = program.get<std::string>("--energies_file");
     int walklength = program.get<int>("--walklength");
     double pressure = program.get<double>("--pressure");
-    int step_adjust_factor = program.get<int>("--step_adjust_factor");
+    double step_adjust_factor = program.get<double>("--step_adjust_factor");
+    int n_samples_per_move_type = program.get<int>("--n_samples_per_move_type");
     unsigned int rng_seed = program.get<unsigned int>("--rng_seed");
     double min_volume_per_atom = program.get<double>("--min_volume_per_atom");
     double max_volume_per_atom = program.get<double>("--max_volume_per_atom");
-    int n_walkers = program.get<int>("--n_walkers");
-    int n_atoms = program.get<int>("--n_atoms");
+    unsigned int n_walkers = program.get<unsigned int>("--n_walkers");
+    unsigned int n_atoms = program.get<unsigned int>("--n_atoms");
+    unsigned int n_parallel = program.get<unsigned int>("--n_parallel");
     double min_distance = program.get<double>("--min_distance");
 
     // VolumeStepDriver parameters
@@ -196,11 +208,13 @@ int main(int argc, char* argv[]) {
             walklength,
             pressure,
             step_adjust_factor,
+            n_samples_per_move_type,
             rng_seed,
             min_volume_per_atom,
             max_volume_per_atom,
             n_walkers,
             n_atoms,
+            n_parallel,
             min_distance,
             volume_ncalls,
             volume_step_size,

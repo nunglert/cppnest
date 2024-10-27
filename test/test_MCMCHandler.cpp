@@ -26,7 +26,9 @@ void testStepsizeHandler() {
 
     // Create a StepsizeHandler with an adjustment factor of 2 (doubling/halving)
     int adjust_factor = 2;
-    StepsizeHandler stepsize_handler(rng_engine, adjust_factor);
+    int n_samples_per_move_type = 5;
+
+    StepsizeHandler stepsize_handler(rng_engine, adjust_factor,n_samples_per_move_type);
 
     // Initialize WalkerConfig for testing
     auto ex = JaglaExampleConfig();
@@ -140,7 +142,7 @@ void test_full_auto_adjust() {
     );
 
     // Create a StepsizeHandler
-    StepsizeHandler stepsize_handler(rng, 2); // Step adjustment factor set to 2
+    StepsizeHandler stepsize_handler(rng, 1.5, 2); // Step adjustment factor set to 2
 
     // Run the full_auto_adjust with the mock driver
     stepsize_handler.full_auto_adjust(mock_driver, walkers, 100.);
@@ -154,8 +156,33 @@ void test_full_auto_adjust() {
     std::cout << "Test passed successfully!" << std::endl;
 }
 
+void test_move_constructor() {
+    RNG rng(12345);
+    MCMCHandler handler1(move(rng), 100, 4);
+
+    // Register some dummy moves (assuming `StepDriverBase` is properly set up)
+    std::shared_ptr<StepDriverBase> dummy_move = std::make_shared<MockStepDriver>(
+        1,       // n_calls
+        0.1,     // Initial step size
+        1.0,     // Max step size
+        0.2,     // Min acceptance rate
+        0.8,     // Max acceptance rate
+        rng      // RNG reference
+    );
+    handler1.register_move(dummy_move);
+
+    // Move handler1 to handler2
+    MCMCHandler handler2 = std::move(handler1);
+
+    // Ensure handler1 is empty and handler2 has taken ownership
+    assert(handler1.get_moves().empty());
+    assert(!handler2.get_moves().empty());
+}
 
 int main() {
+    test_move_constructor();
+
+
     auto ex = JaglaExampleConfig();
     WalkerConfig walker(ex.positions, ex.cell);
 
@@ -188,7 +215,7 @@ int main() {
         walker.positions.rows()
     );
 
-    MCMCHandler handler(rng_engine, 100);
+    MCMCHandler handler(move(rng_engine), 100, 1);
     handler.register_move(std::move(sweep_step));
     handler.register_move(std::move(volume_step));
     handler.initialize();

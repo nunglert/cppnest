@@ -8,6 +8,7 @@
 #include <Eigen/Dense>
 #include <thread>
 #include <mutex>
+#include <omp.h>
 #include "MCMCHandler.hpp"
 #include "StructureOutput.hpp"
 #include "InteractionModel.hpp"
@@ -22,7 +23,8 @@ private:
     std::shared_ptr<JaglaModel> jagla_model_;   // Interaction model (JaglaModel)
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
-    MCMCHandler mcmc_handler_;                   // MCMC handler
+    // MCMCHandler mcmc_handler_;                   // MCMC handler
+    std::vector<MCMCHandler> handlers_;
     StepsizeHandler stepsize_handler_;           // Step size handler
     InitializeWalkers walker_initializer_;       // Walker initializer
 
@@ -49,12 +51,14 @@ public:
         const std::string& energies_file, // For StructureOutput
         int walklength,                     // For MCMCHandler
         double pressure,                    // For JaglaModel
-        int step_adjust_factor,             // For StepsizeHandler
+        double step_adjust_factor,             // For StepsizeHandler
+        double n_samples_per_move_type,             // For StepsizeHandler
         unsigned int rng_seed,              // For RNG
         double min_volume_per_atom,
         double max_volume_per_atom,
-        int n_walkers,                     
-        int n_atoms,
+        unsigned int n_walkers,                     
+        unsigned int n_atoms,
+        unsigned int n_parallel,
         double min_distance,                // Minimum allowed distance between atoms
         // VolumeStepDriver parameters
         double volume_ncalls,
@@ -83,47 +87,63 @@ public:
             volume_flat_V_prior
         )
     ),
-    mcmc_handler_(*rng_, walklength),
-    stepsize_handler_(*rng_, step_adjust_factor),
+    stepsize_handler_(*rng_, step_adjust_factor, n_samples_per_move_type),
     walker_initializer_(*rng_, max_volume_per_atom, min_distance),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
+    n_parallel(n_parallel),
     min_distance_(min_distance)
     {
-        // Initialize VolumeStepDriver
-        auto volume_step = std::make_shared<VolumeStepDriver>(
-            jagla_model_,                  // Interaction model
-            volume_ncalls,
-            volume_step_size,
-            volume_step_size_max,
-            volume_min_rate,
-            volume_max_rate,
-            *rng_,                         // RNG
-            volume_flat_V_prior,
-            min_volume_per_atom,
-            max_volume_per_atom
-        );
+        if (n_parallel > std::thread::hardware_concurrency()) {
+            throw runtime_error("Can not have more paralell walks than available cores!");
+        }
+        // Initialize each MCMCHandler with distinct parameters
+        for (unsigned int i = 0; i < n_parallel; ++i) {
+            
+            // auto sub_rng = std::make_shared<RNG>(rng_->split());
+            auto sub_rng = rng_->split();
+            MCMCHandler handler(
+                move(sub_rng),
+                walklength,
+                n_parallel
+            );
 
-        // Initialize SweepStepDriver
-        auto sweep_step = std::make_shared<SweepStepDriver>(
-            jagla_model_,                  // Interaction model
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
-            *rng_,                         // RNG
-            n_atoms
-        );
+            // Initialize VolumeStepDriver for this handler
+            auto volume_step = std::make_shared<VolumeStepDriver>(
+                jagla_model_,
+                volume_ncalls,
+                volume_step_size,
+                volume_step_size_max,
+                volume_min_rate,
+                volume_max_rate,
+                *rng_,
+                volume_flat_V_prior,
+                min_volume_per_atom,
+                max_volume_per_atom
+            );
 
-        // Register steps with MCMCHandler
-        mcmc_handler_.register_move(volume_step);
-        mcmc_handler_.register_move(sweep_step);
-        mcmc_handler_.initialize();
+            // Initialize SweepStepDriver for this handler
+            auto sweep_step = std::make_shared<SweepStepDriver>(
+                jagla_model_,
+                sweep_ncalls,
+                sweep_step_size,
+                sweep_step_size_max,
+                sweep_min_rate,
+                sweep_max_rate,
+                *rng_,
+                n_atoms
+            );
 
-        // Initialize the random walker configurations
-        walkers_.clear();
-        walker_energies_.clear();
+            // Register steps with the handler
+            handler.register_move(volume_step);
+            handler.register_move(sweep_step);
+            handler.initialize();
+
+            // Add this handler to the vector
+            handlers_.push_back(std::move(handler));
+
+        }
+        // mcmc_handler_ = handlers_[0];
     }
 
     // Method to initialize walkers using InitializeWalkers
@@ -147,71 +167,29 @@ public:
         emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
     }
 
-    // // Perform an iteration of nested sampling
-    // void nsIteration() {
-    //     // Identify the walker with the highest energy (worst walker)
-    //     if (iterations_ % monitor_accrates_interval_ == 0) {
-    //         mcmc_handler_.print_acc_rates();
-    //     }
-    //     // Adjust stepsizes if necessary
-    //     if (iterations_ % adjust_stepsize_interval_ == 0) {
-    //         adjustStepSizes();
-    //     }
 
-    //     auto max_energy_it = std::max_element(walker_energies_.begin(), walker_energies_.end());
-    //     int worst_index = std::distance(walker_energies_.begin(), max_energy_it);
-    //     double worst_energy = *max_energy_it;
-
-    //     // Store the worst walker for sampling
-    //     // samples_.push_back(walkers_[worst_index]);
-    //     sample_energies_.push_back(worst_energy);
-
-    //     // Save the worst walker to the output file
-    //     structure_output_->saveWalkerConfig(walkers_[worst_index]);
-    //     energies_output_->writeIterationData(
-    //         iterations_, worst_energy, walkers_[worst_index].volume
-    //     );
-
-    //     // Clone another walker to replace the worst one
-    //     int clone_index = rng_->random_int(0, walkers_.size() - 1);
-    //     WalkerConfig walker_to_walk = walkers_[clone_index];
-
-    //     // Perform the random walk
-    //     bool success = mcmc_handler_.perform_random_walk(walker_to_walk, worst_energy);
-    //     if (!success) {
-    //         structure_output_->saveWalkerConfig(walker_to_walk, "failed_random_walk.txt");
-    //         throw runtime_error("Inf energy in random walk!");
-    //     }
-
-    //     auto en = walker_to_walk.energy;
-    //     jagla_model_->eval_energy(walker_to_walk);
-    //     if (not (walker_to_walk.energy - en < 1.e-8)) {
-    //         [[maybe_unused]] auto lel = isinf(en);
-    //         throw runtime_error("Energy not conserved!");
-    //     }
-        
-
-    //     // Replace the worst walker with the modified walker
-    //     walkers_[worst_index] = walker_to_walk;
-    //     walker_energies_[worst_index] = walker_to_walk.energy;
-
-    //     // Update Emax
-    //     emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
-
-    //     // Increment the iteration count
-    //     iterations_++;
-    // }
-
-    void NestedSampler::nsIteration() {
-        // Identify the walker with the highest energy (worst walker)
-        if (iterations_ % monitor_accrates_interval_ == 0) {
-            mcmc_handler_.print_acc_rates();
-        }
-        // Adjust stepsizes if necessary
-        if (iterations_ % adjust_stepsize_interval_ == 0) {
-            adjustStepSizes();
+    void parallel_walk(
+        MCMCHandler& mcmc_handler, 
+        WalkerConfig& local_walker, 
+        double local_emax
+    ) {
+        bool success = mcmc_handler.perform_random_walk(local_walker, local_emax);
+        if (!success) {
+            structure_output_->saveWalkerConfig(local_walker, "failed_random_walk.txt");
+            throw runtime_error("Inf energy in random walk!");
         }
 
+        // std::lock_guard<std::mutex> guard(walker_mutex);
+        double en = local_walker.energy;
+        jagla_model_->eval_energy(local_walker);
+        if (not (local_walker.energy - en < 1.e-8)) {
+            throw runtime_error("Energy not conserved!");
+        }
+    }
+
+    void nsIteration() {
+        // Update Emax
+        emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
         auto max_energy_it = std::max_element(walker_energies_.begin(), walker_energies_.end());
         int worst_index = std::distance(walker_energies_.begin(), max_energy_it);
         double worst_energy = *max_energy_it;
@@ -219,80 +197,108 @@ public:
         // Store the worst walker for sampling
         sample_energies_.push_back(worst_energy);
 
+        // Identify the walker with the highest energy (worst walker)
+        if (iterations_ % monitor_accrates_interval_ == 0) {
+            print_acc_rates();
+        }
+        // Adjust stepsizes if necessary
+        if (iterations_ % adjust_stepsize_interval_ == 0) {
+            adjustStepSizes();
+        }
+
         // Save the worst walker to the output file
         structure_output_->saveWalkerConfig(walkers_[worst_index]);
         energies_output_->writeIterationData(iterations_, worst_energy, walkers_[worst_index].volume);
 
-        // Clone another walker to replace the worst one
-        int clone_index;
-        do {
-            clone_index = rng_->random_int(0, walkers_.size() - 1);
-        } while (clone_index == worst_index);
         vector<int> walk_indices;
-        for (int i; i < n_parallel; i++) {
-            while (clone_index == worst_index) {
-                clone_index = rng_->random_int(0, walkers_.size() - 1);
+        for (int i = 0; i < n_parallel; i++) {
+            while (true) {
+                auto clone_index = rng_->random_int(0, walkers_.size() - 1);
+                if (clone_index != worst_index) {
+                    walk_indices.push_back(clone_index);
+                    break;
+                };
             }
         }
 
-        // int clone_index = rng_->random_int(0, walkers_.size() - 1);
-        WalkerConfig walker_to_walk = walkers_[clone_index];
-
-        // Function to handle a single walk in a thread
-        auto walk_function = [&](WalkerConfig& local_walker, double local_emax) {
-            bool success = mcmc_handler_.perform_random_walk(local_walker, local_emax);
-            if (!success) {
-                structure_output_->saveWalkerConfig(local_walker, "failed_random_walk.txt");
-                throw runtime_error("Inf energy in random walk!");
-            }
-
-            std::lock_guard<std::mutex> guard(walker_mutex);
-            double en = local_walker.energy;
-            jagla_model_->eval_energy(local_walker);
-            if (not (local_walker.energy - en < 1.e-8)) {
-                throw runtime_error("Energy not conserved!");
-            }
-        };
-
-        // Launch parallel walks for each walker
-        std::vector<std::thread> threads;
-        for (int i = 0; i < n_walkers; ++i) {
-            if (i == worst_index) continue;  // Skip the worst walker to be replaced
-
-            threads.emplace_back(
-                walk_function, 
-                std::ref(walkers_[i]), 
-                worst_energy
-            );
-        }
-
-        // Wait for all threads to complete
-        for (auto& thread : threads) {
-            if (thread.joinable()) {
-                thread.join();
-            }
-        }
-
-        // Replace the worst walker with the modified walker
+        // Use first sampled index as source for clone, copy its configuration
+        // to culled index. Delete the clone source index from walk_indices
+        // and add the culled ind (where now the cloned config sits)
+        WalkerConfig walker_to_walk = walkers_[walk_indices[0]];
+        walk_indices.erase(walk_indices.begin());
         walkers_[worst_index] = walker_to_walk;
         walker_energies_[worst_index] = walker_to_walk.energy;
+        walk_indices.push_back(worst_index);
 
-        // Update Emax
-        emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
+        // Parallelize the loop with OpenMP
+        #pragma omp parallel for num_threads(n_parallel)
+        for (int i = 0; i < n_parallel; ++i) {
+            handlers_[i].perform_random_walk(walkers_[i], emax_);
+        }
 
         // Increment the iteration count
         iterations_++;
+    }
+
+    void print_acc_rates() const {
+        const int column_width = 15; // Set column width for alignment
+
+        // Print the names of the step types
+        std::cout << "Step Types: ";
+        for (const auto& driver : handlers_[0].step_drivers) {
+            std::cout << std::setw(column_width) << driver->get_name();
+        }
+        std::cout << std::endl;
+
+
+        VectorXd total_rates(handlers_[0].num_steps);
+        total_rates.setZero();
+        for (const auto& handler : handlers_) {
+            total_rates += handler.compute_acc_rates();
+        }
+        total_rates /= n_parallel;
+
+        // Print the acceptance rates
+        std::cout << "Acc. Rates: ";
+        std::cout << std::fixed << std::setprecision(4);
+        for (double rate : total_rates) {
+            std::cout << std::setw(column_width) << rate;
+        }
+        std::cout << std::endl;
     }
 
     // Function to adjust stepsizes based on acceptance rates
     void adjustStepSizes() {
         std::cout << "... Adjusting stepsizes" << std::endl;
 
+        auto num_steps = handlers_[0].num_steps;
+        // Compute average step sizes from parallel MCMCHandlers
+        VectorXd avg_step_sizes(num_steps);
+        avg_step_sizes.setZero();
+        for (const auto& handler : handlers_) {
+            avg_step_sizes += handler.get_step_sizes();
+        }
+
+        // Setting average step sizes to first MCMCHandler, which is used for 
+        // setting step sizes
+        avg_step_sizes /= n_parallel;
+        auto moves = handlers_[0].get_moves();
+        for (int i = 0; i < num_steps; i++) {
+            moves[i]->step_size = avg_step_sizes[i];
+        }
+
         // Loop through all registered moves and adjust their step sizes
-        for (const auto& move : mcmc_handler_.get_moves()) {
+        for (const auto& move : handlers_[0].get_moves()) {
             stepsize_handler_.full_auto_adjust(move, walkers_, emax_);
             // auto acc_rate = move->calculate_acceptance_rate();
             // stepsize_handler_.adjust(move, acc_rate);
+        }
+
+        for (const auto& handler : handlers_) {
+            auto hmoves = handler.get_moves();
+            for (int i = 0; i < num_steps; i++) {
+                hmoves[i]->step_size = moves[i]->step_size;
+            }
         }
     }
 
@@ -317,6 +323,7 @@ public:
 
         cout << "... Starting nested sampling loop" << endl;
         for (int i = 0; i < max_iterations; ++i) {
+            // nsIteration_serial();
             nsIteration();
 
             if (i > 100 && checkConvergence()) {

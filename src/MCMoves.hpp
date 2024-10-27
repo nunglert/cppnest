@@ -192,8 +192,6 @@ public:
         auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
         if (p_accept < rng_engine.random_float()) return 0;
 
-        // TODO: Volume rejection sampling!
-
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
         auto old_positions = walker.positions;
@@ -249,7 +247,7 @@ public:
     )
     : StepDriverBase(
         n_calls,
-        1,
+        n_atoms,
         step_size,
         step_size_max,
         min_rate,

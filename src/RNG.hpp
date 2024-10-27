@@ -6,17 +6,32 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
 
+using namespace std;
 using namespace Eigen;
-
 
 class RNG {
 public:
     // Constructor to initialize the random number generator with a seed
     RNG(unsigned int seed = std::random_device{}()) : rng_engine(seed) {
-        // Seed the RNG engine using std::random_device
-        // std::random_device rd;
-        // rng_engine = std::mt19937(rd());
+        
     }
+
+    RNG& operator=(const RNG& other) noexcept {
+        if (this != &other) {
+            // Move the vector of shared_ptr
+            // cout << "RNG copy assignment called" << endl;
+            rng_engine = other.rng_engine;
+        }
+        return *this;
+    }
+
+    RNG(RNG&& other) noexcept
+        : rng_engine(std::move(other.rng_engine))
+    {
+        // cout << "RNG Move constructor called" << endl;
+        // Transfer any additional state if needed
+    }
+    
 
     // Function to generate a random integer between a and b (inclusive)
     int random_int(int a, int b) {
@@ -44,6 +59,15 @@ public:
     template <typename T>
     void shuffle(T& grid) {
         std::shuffle(grid.begin(), grid.end(), rng_engine);
+    }
+
+    RNG split() {
+        // Create a deterministic new seed based on the current state
+        unsigned int current_seed = rng_engine();
+        // unsigned int new_seed_value = std::hash<unsigned int>{}(current_seed);
+
+        // Return a new RNG initialized with the new deterministic seed
+        return RNG(current_seed);
     }
 
 private:
