@@ -64,6 +64,7 @@ public:
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
+        bool traj_interval,
         bool snapshot_interval
     ) 
         : max_iterations_(max_iterations) 
@@ -145,6 +146,7 @@ public:
 
                 adjust_stepsize_interval,
                 monitor_accrates_interval,
+                traj_interval,
                 snapshot_interval
             ));
         }

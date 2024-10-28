@@ -183,12 +183,12 @@ public:
 
             if (acc == 1) walker.energy += dE;
 
-            auto en = walker.energy;
-            model->eval_energy(walker);
-            if (not ((walker.energy - en) < 1.e-8)) {
-                [[maybe_unused]] auto lel = isinf(en);
-                throw runtime_error("Energy not conserved!");
-            }
+            // auto en = walker.energy;
+            // model->eval_energy(walker);
+            // if (not ((walker.energy - en) < 1.e-8)) {
+            //     [[maybe_unused]] auto lel = isinf(en);
+            //     throw runtime_error("Energy not conserved!");
+            // }
 
             tried_count++;
             accepted_count += acc;

@@ -6,6 +6,8 @@
 #include <iostream>
 #include <fstream>
 #include <vector>
+#include <chrono>
+#include <ctime>
 #include <Eigen/Dense>
 #include <thread>
 #include <mutex>
@@ -21,6 +23,24 @@
 
 namespace fs = std::filesystem;
 
+std::string getCurrentTimestamp() {
+    auto now = std::chrono::system_clock::now();  // Get current time
+    std::time_t current_time = std::chrono::system_clock::to_time_t(now);  // Convert to time_t
+    std::tm* local_time = std::localtime(&current_time);  // Convert to local time
+
+    std::ostringstream oss;
+    oss << std::put_time(local_time, "%Y-%m-%d %H:%M:%S");  // Format: YYYY-MM-DD HH:MM:SS
+    return oss.str();
+}
+
+
+template<typename T>
+std::string format_arg(const std::string& name, const T& val) {
+    std::ostringstream oss;
+    oss << std::left << std::setw(25) << name 
+        << std::left << std::setw(25) << val;
+    return oss.str();
+}
 
 class NestedSampler {
 private:
@@ -48,6 +68,7 @@ private:
 
     int adjust_stepsize_interval_;         // Interval to adjust stepsizes
     int monitor_accrates_interval_;         // Interval to adjust stepsizes
+    int traj_interval_;         // Interval to adjust stepsizes
     int snapshot_interval_;         // Interval to adjust stepsizes
 
     int iterations_ = 0;                         // Iteration counter
@@ -103,6 +124,7 @@ public:
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
+        int traj_interval,
         int snapshot_interval
     )
     : 
@@ -133,8 +155,61 @@ public:
     min_distance_(min_distance),
     adjust_stepsize_interval_(adjust_stepsize_interval),
     monitor_accrates_interval_(monitor_accrates_interval),
+    traj_interval_(traj_interval),
     snapshot_interval_(snapshot_interval)
     {   
+        out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
+        out << format_arg("working_dir", working_dir) << newline;
+        out << format_arg("out_file", out_file) << newline;
+        out << format_arg("traj_file", traj_file) << newline;
+        out << format_arg("walker_file", walker_file) << newline;
+        out << format_arg("energies_file", energies_file) << newline;
+        out << format_arg("walklength", walklength) << newline;
+        out << format_arg("pressure", pressure) << newline;
+        out << format_arg("step_adjust_factor", step_adjust_factor) << newline;
+        out << format_arg("n_samples_per_move_type", n_samples_per_move_type) << newline;
+        out << format_arg("rng_seed", rng_seed) << newline;
+        out << format_arg("min_volume_per_atom", min_volume_per_atom) << newline;
+        out << format_arg("max_volume_per_atom", max_volume_per_atom) << newline;
+        out << format_arg("n_walkers", n_walkers) << newline;
+        out << format_arg("n_atoms", n_atoms) << newline;
+        out << format_arg("n_parallel", n_parallel) << newline;
+        out << format_arg("min_distance", min_distance) << newline;
+        out << format_arg("cell_min_aspect_ratio", cell_min_aspect_ratio) << newline;
+
+        out << format_arg("sweep_ncalls", sweep_ncalls) << newline;
+        out << format_arg("sweep_step_size", sweep_step_size) << newline;
+        out << format_arg("sweep_step_size_max", sweep_step_size_max) << newline;
+        out << format_arg("sweep_min_rate", sweep_min_rate) << newline;
+        out << format_arg("sweep_max_rate", sweep_max_rate) << newline;
+
+        out << format_arg("volume_ncalls", volume_ncalls) << newline;
+        out << format_arg("volume_step_size", volume_step_size) << newline;
+        out << format_arg("volume_step_size_max", volume_step_size_max) << newline;
+        out << format_arg("volume_min_rate", volume_min_rate) << newline;
+        out << format_arg("volume_max_rate", volume_max_rate) << newline;
+        out << format_arg("volume_flat_V_prior", volume_flat_V_prior) << newline;
+
+        out << format_arg("stretch_ncalls", stretch_ncalls) << newline;
+        out << format_arg("stretch_step_size", stretch_step_size) << newline;
+        out << format_arg("stretch_step_size_max", stretch_step_size_max) << newline;
+        out << format_arg("stretch_min_rate", stretch_min_rate) << newline;
+        out << format_arg("stretch_max_rate", stretch_max_rate) << newline;
+
+        out << format_arg("shear_ncalls", shear_ncalls) << newline;
+        out << format_arg("shear_step_size", shear_step_size) << newline;
+        out << format_arg("shear_step_size_max", shear_step_size_max) << newline;
+        out << format_arg("shear_min_rate", shear_min_rate) << newline;
+        out << format_arg("shear_max_rate", shear_max_rate) << newline;
+
+        out << format_arg("adjust_stepsize_interval", adjust_stepsize_interval) << newline;
+        out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
+        out << format_arg("traj_interval", traj_interval) << newline;
+        out << format_arg("snapshot_interval", snapshot_interval) << newline;
+        out << newline;
+        out.flush();
+
+
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
         }
@@ -285,8 +360,11 @@ public:
         // Parallelize the random walks with OpenMP
         #pragma omp parallel for num_threads(n_parallel)
         for (int i = 0; i < n_parallel; ++i) {
-            handlers_[i].perform_random_walk(walkers_[i], emax_);
+            auto local_walker = walkers_[i];
+            handlers_[i].perform_random_walk(local_walker, emax_);
+            walkers_[i] = local_walker;
         }
+
 
         out.flush();
         iterations_++;
@@ -381,7 +459,8 @@ public:
             }
         }
 
-        out << "Nested sampling completed." << newline;
+        out << "Finished nested sampling at: " << getCurrentTimestamp() << newline;
+
     }
 
     const std::vector<WalkerConfig>& get_walkers() const {

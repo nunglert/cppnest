@@ -49,6 +49,7 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
         
         20,     // Sweep max adjust_stepsize_interval (example value)
         10,     // Sweep max monitor_accrates_interval (example value)
+        10,      // Sweep max traj_interval (example value)
         50      // Sweep max snapshot_interval (example value)
     );
 

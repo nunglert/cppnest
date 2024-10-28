@@ -48,16 +48,6 @@ int main(int argc, char* argv[]) {
         .default_value(std::string(std::filesystem::current_path()))
         .required();
 
-    program.add_argument("--traj_file")
-        .help("Output filename for trajectory file")
-        .default_value(std::string("ns.traj"))
-        .required();
-
-    program.add_argument("--energies_file")
-        .help("Output filename for energies file")
-        .default_value(std::string("ns.energies"))
-        .required();
-
     program.add_argument("--walklength")
         .help("Length of the random walk")
         .default_value(100)
@@ -251,6 +241,11 @@ int main(int argc, char* argv[]) {
         .default_value(10000)
         .scan<'i', int>();
 
+    program.add_argument("--traj_interval")
+        .help("Interval for saving samples")
+        .default_value(10)
+        .scan<'i', int>();
+
     program.add_argument("--snapshot_clean")
         .help("Clean older walker snapshot")
         .default_value(true)
@@ -314,6 +309,7 @@ int main(int argc, char* argv[]) {
     int n_iterations = program.get<int>("--n_iterations");
     int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
     int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
+    int traj_interval = program.get<int>("--traj_interval");
     int snapshot_interval = program.get<int>("--snapshot_interval");
     
     // Initialize NestedSampler with parsed arguments
@@ -361,6 +357,7 @@ int main(int argc, char* argv[]) {
 
             adjust_stepsize_interval,
             monitor_accrates_interval,
+            traj_interval,
             snapshot_interval
         );
 
