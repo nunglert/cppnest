@@ -9,7 +9,6 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <random>
-#include "utils.hpp"
 #include "RNG.hpp"
 #include "MCMoves.hpp"
 #include "StructureUtils.hpp"
@@ -40,7 +39,7 @@ public:
 // Function to test StretchStepDriver
 void testStretchStepDriver() {
     // Setup
-    RNG rng_engine;
+    auto rng_engine = make_shared<RNG>(12345);
     double test_pressure = 0.0;
     auto model = std::make_shared<MockInteractionModel>(test_pressure);
     double step_size = 0.1;
@@ -81,7 +80,7 @@ void testStretchStepDriver() {
 // Function to test ShearStepDriver
 void testShearStepDriver() {
     // Setup
-    RNG rng_engine;
+    auto rng_engine = make_shared<RNG>(12345);
     double test_pressure = 0.0;
     auto model = std::make_shared<MockInteractionModel>(test_pressure);
     double step_size = 0.1;
@@ -127,7 +126,7 @@ void test_volume_step() {
 
     [[maybe_unused]] auto old_cell = walker.cell;
     
-    auto rng_engine = RNG();
+    auto rng_engine = make_shared<RNG>(12345);
     auto model = make_shared<JaglaModel>(0.0);
 
     VolumeStepDriver volume_step(
@@ -172,7 +171,7 @@ void test_atom_sweep_step() {
     WalkerConfig walker(ex.positions, ex.cell);
     [[maybe_unused]] auto old_cell = walker.cell;
     
-    auto rng_engine = RNG(0);
+    auto rng_engine = make_shared<RNG>(12345);
     auto model = make_shared<JaglaModel>(0.0);
 
     SweepStepDriver step(

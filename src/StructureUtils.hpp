@@ -77,6 +77,11 @@ public:
             // cout << "walker constructor called" << endl;
         }
 
+    WalkerConfig(const MatrixXd& pos, const Matrix3d& cell, double energy)
+        : positions(pos), cell(cell), energy(energy) {
+            // cout << "walker constructor called" << endl;
+        }
+
     // Copy constructor
     WalkerConfig(const WalkerConfig& other)
         : positions(other.positions), cell(other.cell), energy(other.energy), volume(other.volume) {
@@ -97,6 +102,44 @@ public:
         volume = other.volume;
 
         return *this;  // Return *this to allow chained assignments
+    }
+
+    // Move constructor
+    WalkerConfig(WalkerConfig&& other) noexcept
+        : positions(std::move(other.positions)),  // Transfer ownership of resources
+          cell(std::move(other.cell)),
+          energy(other.energy),
+          volume(other.volume) {
+        // Reset moved-from object to a valid but neutral state
+        other.energy = std::numeric_limits<double>::infinity();
+        other.volume = 0.0;
+    }
+
+    // Move assignment operator
+    WalkerConfig& operator=(WalkerConfig&& other) noexcept {
+        if (this != &other) {  // Avoid self-assignment
+            positions = std::move(other.positions);  // Transfer ownership
+            cell = std::move(other.cell);
+            energy = other.energy;
+            volume = other.volume;
+
+            // Reset the moved-from object to a safe state
+            other.energy = std::numeric_limits<double>::infinity();
+            other.volume = 0.0;
+        }
+        return *this;
+    }
+
+    // Comparison operator
+    bool operator==(const WalkerConfig& other) const {
+        return positions.isApprox(other.positions) &&
+               cell.isApprox(other.cell) &&
+               energy == other.energy &&
+               volume == other.volume;
+    }
+
+    bool operator!=(const WalkerConfig& other) const {
+        return !(*this == other);
     }
 
 };

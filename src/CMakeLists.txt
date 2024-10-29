@@ -2,8 +2,26 @@ cmake_minimum_required(VERSION 3.12)
 
 # libraries
 
-    add_library(NestedSampling INTERFACE)
-    target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+    ######## TOY NESTED SAMPLING 
+
+
+    # add_library(NestedSampling INTERFACE)
+    # target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    # add_library(ReplicaExchange INTERFACE)
+    # target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    # target_link_libraries(ReplicaExchange INTERFACE Threads::Threads)
+    
+    # add_library(ParallelizationExample INTERFACE)
+    # target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+    # add_library(utils INTERFACE)
+    # target_include_directories(utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+    # add_executable(run run.cpp)
+    # target_link_libraries(run ReplicaExchange Threads::Threads)
+
+    ######## REAL 3D NESTED SAMPLING 
 
     add_library(NestedSampler INTERFACE)
     target_include_directories(NestedSampler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
@@ -33,31 +51,12 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(RNG INTERFACE)
     target_include_directories(RNG INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    add_library(DebugNS INTERFACE)
+    target_include_directories(DebugNS INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     
-    add_library(ReplicaExchange INTERFACE)
-    target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(ReplicaExchange INTERFACE Threads::Threads)
-    
-    add_library(ParallelizationExample INTERFACE)
-    target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-
-    add_library(utils INTERFACE)
-    target_include_directories(utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-
-    # add_library(NestedSampling SHARED)
-    # target_sources(NestedSampling PRIVATE NestedSampling.hpp)
-    # target_sources(NestedSampling PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/NestedSampling.hpp)
-
-    # set(SOURCEDIR "/home/nico/code/AdvancedCpp/exercises/ex11/ex11/")    
-    # add_library(Widget SHARED)
-    # target_include_directories(Widget PRIVATE ${SOURCEDIR})
-    # target_sources(Widget PRIVATE ${SOURCEDIR}/Widget.cpp)
-    # target_sources(Widget PUBLIC ${SOURCEDIR}/Widget.hpp)
 
 # executables
-    add_executable(run run.cpp)
-    target_link_libraries(run ReplicaExchange Threads::Threads)
-
     add_executable(run_jagla run_jagla.cpp)
     target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
     target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS})

@@ -51,6 +51,8 @@ cmake_minimum_required(VERSION 3.12)
         endif()
     endif()
 
+    # set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
+
 # find math library and link to all targets as default
     
     find_library(MATH_LIBRARY m)

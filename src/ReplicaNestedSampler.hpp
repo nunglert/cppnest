@@ -1,8 +1,8 @@
 #ifndef ReplicaNestedSampler_HPP
 #define ReplicaNestedSampler_HPP
 
-#include <filesystem>
 #include "NestedSampler.hpp"
+#include <filesystem>
 #include <iostream>
 #include <chrono>
 #include <memory>
@@ -17,11 +17,12 @@ class ReplicaNestedSampler {
 public:
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
-    std::vector<unique_ptr<NestedSampler>> samplers_;  // Vector of NestedSampler instances
+    std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
     
     // Constructor for ReplicaNestedSampler
     ReplicaNestedSampler(
+        bool debug,
         int rng_seed,
         int max_iterations,
         int walklength,
@@ -99,7 +100,8 @@ public:
             std::string energies_file = "energies_" + std::to_string(i) + ".dat";
 
             // Initialize each NestedSampler with unique parameters
-            samplers_.emplace_back(std::make_unique<NestedSampler>(
+            samplers_.emplace_back(
+                debug,
                 output_directory_,
                 out_file,
                 traj_file,
@@ -148,11 +150,11 @@ public:
                 monitor_accrates_interval,
                 traj_interval,
                 snapshot_interval
-            ));
+            );
         }
 
         for (int i = 0; i < num_samplers_; ++i) {
-            samplers_[i]->initializeWalkers();
+            samplers_[i].initializeWalkers();
         }
     }
 
@@ -162,13 +164,19 @@ public:
         for (int i_ns_step = 0; i_ns_step < max_iterations_; i_ns_step++) {
             #pragma omp parallel for num_threads(num_samplers_)
             for (int i = 0; i < num_samplers_; ++i) {
-                auto start = std::chrono::high_resolution_clock::now();
-                samplers_[i]->nsIteration();
-                auto end = std::chrono::high_resolution_clock::now();
-                std::chrono::duration<double> duration = end - start;
-                std::cout   << "Running NestedSampler instance " 
-                            << i << " took " << duration.count()
-                            << std::endl;
+                // samplers_[i].nsIteration();
+
+                auto local_sampler = std::move(samplers_[i]);
+                local_sampler.nsIteration();
+                samplers_[i] = std::move(local_sampler);
+
+                // auto start = std::chrono::high_resolution_clock::now();
+                // samplers_[i]->nsIteration();
+                // auto end = std::chrono::high_resolution_clock::now();
+                // std::chrono::duration<double> duration = end - start;
+                // std::cout   << "Running NestedSampler instance " 
+                //             << i << " took " << duration.count()
+                //             << std::endl;
             }
         }
         std::cout << "All NestedSampler instances completed." << std::endl;

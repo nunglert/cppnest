@@ -5,6 +5,64 @@
 
 using namespace std;
 
+void test_rng_special_members() {
+    // Initialize the first RNG instance with a specific seed
+    RNG rng1(12345);
+
+    // Generate a sequence of random numbers for comparison
+    std::vector<int> expected_ints;
+    std::vector<float> expected_floats;
+    for (int i = 0; i < 5; ++i) {
+        expected_ints.push_back(rng1.random_int(0, 100));
+        expected_floats.push_back(rng1.random_float());
+    }
+
+    // Test Copy Constructor
+    {
+        RNG rng1(12345);
+        RNG rng_copy(rng1);
+        for (int i = 0; i < 5; ++i) {
+            assert(rng_copy.random_int(0, 100) == expected_ints[i]);
+            assert(rng_copy.random_float() == expected_floats[i]);
+        }
+    }
+
+    // Test Copy Assignment Operator
+    {
+        RNG rng1(12345);
+        RNG rng_assigned;
+        rng_assigned = rng1;
+        for (int i = 0; i < 5; ++i) {
+            assert(rng_assigned.random_int(0, 100) == expected_ints[i]);
+            assert(rng_assigned.random_float() == expected_floats[i]);
+        }
+    }
+
+    // Test Move Constructor
+    {
+        RNG rng1(12345);
+        RNG rng_moved(std::move(rng1));
+        for (int i = 0; i < 5; ++i) {
+            assert(rng_moved.random_int(0, 100) == expected_ints[i]);
+            assert(rng_moved.random_float() == expected_floats[i]);
+        }
+    }
+
+    {
+        // Test Move Assignment Operator
+        RNG rng1(12345);
+        RNG rng_moved_assigned;
+        rng_moved_assigned = std::move(rng1);
+        for (int i = 0; i < 5; ++i) {
+            assert(rng_moved_assigned.random_int(0, 100) == expected_ints[i]);
+            assert(rng_moved_assigned.random_float() == expected_floats[i]);
+        }
+    }
+
+    cout << "Special member functions tested successfully!" << endl;
+}
+
+
 // Test function for random integer generation with mean check
 void test_random_int() {
     RNG rng(0);
@@ -94,53 +152,6 @@ void test_random_normal_vector3d() {
 void test_rng_split() {
     // Initialize the main RNG with a fixed seed
     {
-        int seed = 12345;
-        RNG main_rng(seed);
-
-        // Generate some initial random numbers from the main RNG
-        std::cout << "Main RNG initial numbers:" << std::endl;
-        for (int i = 0; i < 5; ++i) {
-            std::cout << main_rng.random_int(0, 100) << " ";
-        }
-        std::cout << std::endl;
-
-        // Split off a new RNG from the main one
-        RNG split_rng1 = main_rng.split();
-        RNG split_rng2 = main_rng.split();
-
-        // Generate random numbers from split RNGs
-        std::cout << "Split RNG 1 numbers:" << std::endl;
-        for (int i = 0; i < 5; ++i) {
-            std::cout << split_rng1.random_int(0, 100) << " ";
-        }
-        std::cout << std::endl;
-
-        std::cout << "Split RNG 2 numbers:" << std::endl;
-        for (int i = 0; i < 5; ++i) {
-            std::cout << split_rng2.random_int(0, 100) << " ";
-        }
-        std::cout << std::endl;
-
-        // Reset the main RNG to the same seed and repeat the split
-        RNG main_rng_repeat(seed);
-        RNG split_rng1_repeat = main_rng_repeat.split();
-        RNG split_rng2_repeat = main_rng_repeat.split();
-
-        // Verify that the results are deterministic
-        std::cout << "Repeat Split RNG 1 numbers (should match):" << std::endl;
-        for (int i = 0; i < 5; ++i) {
-            std::cout << split_rng1_repeat.random_int(0, 100) << " ";
-        }
-        std::cout << std::endl;
-
-        std::cout << "Repeat Split RNG 2 numbers (should match):" << std::endl;
-        for (int i = 0; i < 5; ++i) {
-            std::cout << split_rng2_repeat.random_int(0, 100) << " ";
-        }
-        std::cout << std::endl;
-    }
-
-    {
         std::mt19937 rd(112);
         std::uniform_real_distribution<float> dist(0, 1);
         cout << dist(rd) << endl;
@@ -156,30 +167,35 @@ void test_rng_split() {
         cout << rng1.random_float() << endl;
         RNG rng1s = rng1.split();
         RNG rng1ss = rng1.split();
-        cout << rng1.random_int(0, 100) << endl;
-        cout << rng1s.random_float() << endl;
-        cout << rng1s.random_int(0, 100) << endl;
-        cout << rng1ss.random_float() << endl;
-        cout << rng1ss.random_int(0, 100) << endl;
+        cout << "rng1.random_int: " << rng1.random_int(0, 100) << endl;
+        cout << "rng1s.random_float: " << rng1s.random_float() << endl;
+        cout << "rng1s.random_int: " << rng1s.random_int(0, 100) << endl;
+        cout << "rng1ss.random_float: " << rng1ss.random_float() << endl;
+        cout << "rng1ss.random_int: " << rng1ss.random_int(0, 100) << endl;
         for (int i = 0; i < 5; ++i) {
             std::cout << rng1ss.random_int(0, 100) << " ";
         }
+        cout << endl;
+
         RNG rng2(seed);
         cout << rng2.random_float() << endl;
         RNG rng2s = rng2.split();
         RNG rng2ss = rng2.split();
-        cout << rng2.random_int(0, 100) << endl;
-        cout << rng2s.random_float() << endl;
-        cout << rng2s.random_int(0, 100) << endl;
-        cout << rng2ss.random_float() << endl;
-        cout << rng2ss.random_int(0, 100) << endl;
+        cout << "rng2.random_int: " << rng2.random_int(0, 100) << endl;
+        cout << "rng2s.random_float: " << rng2s.random_float() << endl;
+        cout << "rng2s.random_int: " << rng2s.random_int(0, 100) << endl;
+        cout << "rng2ss.random_float: " << rng2ss.random_float() << endl;
+        cout << "rng2ss.random_int: " << rng2ss.random_int(0, 100) << endl;
         for (int i = 0; i < 5; ++i) {
             std::cout << rng2ss.random_int(0, 100) << " ";
         }
+        cout << endl;
     }
 }
 
 int main() {
+
+    test_rng_special_members();
     
     test_random_int();
 

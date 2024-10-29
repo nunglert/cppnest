@@ -174,6 +174,7 @@ fs::path find_project_root() {
 // }
 
 void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
+    omp_set_num_threads(n_parallel);
     // Setting up parameters for the NestedSampler
     fs::path project_root = find_project_root();
     fs::path test_dir = project_root / "build" / "test" / "temp"/ "testNestedSampler";
@@ -232,6 +233,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
 
     // Initialize the sampler
     NestedSampler sampler(
+        false,
         working_dir,
         out_file,
         traj_file,
@@ -283,6 +285,11 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     );
 
     sampler.initializeWalkers();
+
+    auto w0 = sampler.get_walkers();
+    sampler.nsIteration();
+    auto w1 = sampler.get_walkers();
+    assert (w0 != w1);
 
     // Measure time taken for the nested sampling run
     auto start_time = std::chrono::high_resolution_clock::now();

@@ -8,6 +8,7 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
     std::vector<double> pressures(num_samplers, 0.1);
 
     ReplicaNestedSampler parallel_sampler(
+        false, // debug
         0, // seed
         max_iterations,
         500,     // Walk length (example value)

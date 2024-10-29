@@ -68,7 +68,7 @@ public:
     double step_size_max;     // Maximum step size
     double min_rate;          // Minimum acceptance rate
     double max_rate;          // Maximum acceptance rate
-    RNG& rng_engine;          // Random number generator
+    shared_ptr<RNG> rng_engine;          // Random number generator
     std::string name;         // Name of the step driver
 
 protected:
@@ -84,7 +84,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        RNG& rng_engine,
+        shared_ptr<RNG> rng_engine,
         const std::string& name // Add name parameter
     )
     : n_calls(n_calls),
@@ -148,7 +148,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        RNG& rng_engine,
+        shared_ptr<RNG> rng_engine,
         int n_atoms
     )
     : StepDriverBase(
@@ -181,6 +181,7 @@ public:
                 Emax - walker.energy
             );
 
+            // positions are already updated in move_atom_1 if accepted
             if (acc == 1) walker.energy += dE;
 
             // auto en = walker.energy;
@@ -218,7 +219,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        RNG& rng_engine,
+        shared_ptr<RNG> rng_engine,
         bool MC_cell_flat_V_prior,
         double min_volume_per_atom,
         double max_volume_per_atom
@@ -244,7 +245,7 @@ public:
         double step_size,
         const Eigen::Matrix3d& cell
     ) const {
-        double dV = step_size * positions.rows() * (rng_engine.random_normal());
+        double dV = step_size * positions.rows() * (rng_engine->random_normal());
         double orig_V = get_volume(cell);
         double new_V = std::abs(orig_V + dV);
         double vol_ratio = new_V / orig_V;
@@ -258,7 +259,7 @@ public:
     // Overridden run method to perform the volume step
     int run(WalkerConfig& walker, double step_size, double Emax) override {
         auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
-        if (p_accept < rng_engine.random_float()) return 0;
+        if (p_accept < rng_engine->random_float()) return 0;
 
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
@@ -315,7 +316,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        RNG& rng_engine,
+        shared_ptr<RNG> rng_engine,
         double cell_min_aspect_ratio
     )
     : StepDriverBase(
@@ -339,14 +340,14 @@ public:
         double step_size
     ) {
         // Randomly pick two indices
-        int rnd_v1_ind = rng_engine.random_int(0, 2);
+        int rnd_v1_ind = rng_engine->random_int(0, 2);
         int rnd_v2_ind;
         do {
-            rnd_v2_ind = rng_engine.random_int(0, 2);
+            rnd_v2_ind = rng_engine->random_int(0, 2);
         } while (rnd_v2_ind == rnd_v1_ind);
 
         // Generate random scaling factor
-        double rv = step_size * rng_engine.random_normal();
+        double rv = step_size * rng_engine->random_normal();
 
         // Create transformation matrix
         Eigen::Matrix3d transform = Eigen::Matrix3d::Identity();
@@ -403,7 +404,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        RNG& rng_engine,
+        shared_ptr<RNG> rng_engine,
         double cell_min_aspect_ratio
     )
     : StepDriverBase(
@@ -428,7 +429,7 @@ public:
     ) {
         // Randomly choose three indices
         std::vector<int> indices = {0, 1, 2};
-        rng_engine.shuffle(indices);
+        rng_engine->shuffle(indices);
         int other_vec_ind_1 = indices[0];
         int other_vec_ind_2 = indices[1];
         int rnd_vec_ind = indices[2];
@@ -441,8 +442,8 @@ public:
         v2.normalize();
 
         // Random magnitudes
-        double rv1 = step_size * rng_engine.random_normal();
-        double rv2 = step_size * rng_engine.random_normal();
+        double rv1 = step_size * rng_engine->random_normal();
+        double rv2 = step_size * rng_engine->random_normal();
 
         // Update the random vector in the cell
         Eigen::Matrix3d new_cell = cell;

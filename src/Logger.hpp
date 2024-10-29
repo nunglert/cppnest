@@ -27,6 +27,28 @@ public:
             log_stream_ = log_file_.get();
         }
     }
+    
+    Logger(const Logger&) = delete;
+    Logger& operator=(const Logger&) = delete;
+
+    Logger(Logger&& other) noexcept
+        : log_file_(std::move(other.log_file_)) {
+        // Set log_stream_ based on whether log_file_ was moved
+        log_stream_ = log_file_ ? log_file_.get() : &std::cout;
+        other.log_stream_ = nullptr;
+    }
+
+    // Move assignment operator
+    Logger& operator=(Logger&& other) noexcept {
+        if (this != &other) {
+            log_file_ = std::move(other.log_file_);
+            
+            // Set log_stream_ based on whether log_file_ was moved
+            log_stream_ = log_file_ ? log_file_.get() : &std::cout;
+            other.log_stream_ = nullptr;
+        }
+        return *this;
+    }
 
     // Log a message (only types that are streamable to std::ostream)
     template <typename T>

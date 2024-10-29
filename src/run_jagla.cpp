@@ -32,6 +32,12 @@ int main(int argc, char* argv[]) {
     argparse::ArgumentParser program("NestedSampler Runner");
 
     // Define command-line arguments
+    program.add_argument("--debug")
+        .help("Whether to write debug information with DebugNS")
+        .default_value(false)
+        .implicit_value(true);
+
+    // Define command-line arguments
     program.add_argument("--working_dir")
         .help("Working dir where files are written")
         .default_value(std::string(std::filesystem::current_path()))
@@ -272,6 +278,7 @@ int main(int argc, char* argv[]) {
     // }
 
     // Extract arguments
+    bool debug = program.get<bool>("--debug");
     std::string working_dir = program.get<std::string>("--working_dir");
     std::string out_file = program.get<std::string>("--out_file");
     std::string traj_file = program.get<std::string>("--traj_file");
@@ -327,7 +334,21 @@ int main(int argc, char* argv[]) {
 
     // Initialize NestedSampler with parsed arguments
     try {
+
+        unsigned int requested_cores = n_parallel;
+        unsigned int max_threads = std::thread::hardware_concurrency();
+        if (requested_cores <= max_threads) {
+            omp_set_num_threads(requested_cores);
+        } else {
+            std::ostringstream oss;
+            oss << "Error: Not enough OpenMP threads available! "
+                << "Available threads: " << max_threads 
+                << ", Required threads: " << requested_cores;
+            throw runtime_error(oss.str());
+        }
+
         NestedSampler sampler(
+            debug,
             working_dir,
             out_file,
             traj_file,

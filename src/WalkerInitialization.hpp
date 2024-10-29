@@ -26,6 +26,22 @@ public:
 
         }
 
+    // Move constructor
+    InitializeWalkers(InitializeWalkers&& other) noexcept
+        : max_volume_per_atom_(other.max_volume_per_atom_),
+          min_distance_(other.min_distance_),
+          rng_engine(other.rng_engine) {}  // Reference remains unchanged
+
+    // Move assignment operator
+    InitializeWalkers& operator=(InitializeWalkers&& other) noexcept {
+        if (this != &other) {
+            max_volume_per_atom_ = other.max_volume_per_atom_;
+            min_distance_ = other.min_distance_;
+            // Note: rng_engine is a reference and remains the same
+        }
+        return *this;
+    }
+
     // Function to initialize the positions and cell for the simulation box
     WalkerConfig generate_walker(int n_atoms) {
         // Calculate the cell volume and determine the cell dimensions

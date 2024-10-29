@@ -16,6 +16,11 @@ public:
         
     }
 
+    // Copy constructor
+    RNG(const RNG& other) : rng_engine(other.rng_engine) {
+        // cout << "RNG copy constructor called" << endl;
+    }
+
     RNG& operator=(const RNG& other) noexcept {
         if (this != &other) {
             // Move the vector of shared_ptr
@@ -59,6 +64,25 @@ public:
     template <typename T>
     void shuffle(T& grid) {
         std::shuffle(grid.begin(), grid.end(), rng_engine);
+    }
+
+
+    std::vector<int> get_walk_targets(
+        int n_parallel, 
+        int worst_index, 
+        int n_walkers
+    ) {
+        std::vector<int> indices;
+
+        for (int i = 0; i < n_walkers; i++) {
+            if (i != worst_index) {
+                indices.push_back(i);
+            }
+        }
+
+        shuffle(indices);
+        indices.resize(n_parallel);
+        return indices;
     }
 
     RNG split() {

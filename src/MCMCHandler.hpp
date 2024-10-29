@@ -37,6 +37,30 @@ public:
 
     }
 
+    // Move constructor
+    StepsizeHandler(StepsizeHandler&& other) noexcept
+        : out(other.out),
+          rng_engine(other.rng_engine),
+          max_iterations_(other.max_iterations_),
+          min_threshold(other.min_threshold),
+          adjust_step_factor_(other.adjust_step_factor_),
+          n_samples_per_move_type_(other.n_samples_per_move_type_) {
+        // Transfer ownership, other remains in valid state
+    }
+
+    // Move assignment operator
+    StepsizeHandler& operator=(StepsizeHandler&& other) noexcept {
+        if (this != &other) {
+            out = std::move(other.out);
+            rng_engine = other.rng_engine;
+            max_iterations_ = other.max_iterations_;
+            min_threshold = other.min_threshold;
+            adjust_step_factor_ = other.adjust_step_factor_;
+            n_samples_per_move_type_ = other.n_samples_per_move_type_;
+        }
+        return *this;
+    }
+
     // Function to adjust step size based on the acceptance rate
     bool adjust(std::shared_ptr<StepDriverBase> move, double acc_rate) {
         // Get the current step size, min/max rates, and adjustment factor
@@ -126,21 +150,22 @@ public:
 class MCMCHandler {
 public:
     vector<shared_ptr<StepDriverBase>> step_drivers;
-    RNG rng_engine;
+    shared_ptr<RNG> rng_engine;
     int walklength;
     std::vector<double> probabilities;
     int num_steps = 0;
+    std::vector<string> step_sequence;
 
     MCMCHandler() {}
 
     MCMCHandler(
-        RNG rng_engine,
+        shared_ptr<RNG> rng_engine,
         int walklength,
         int n_parallel
     ) 
     : 
     step_drivers(),
-    rng_engine(std::move(rng_engine)),
+    rng_engine(rng_engine),
     walklength(walklength / n_parallel)
     {
         if (walklength % n_parallel != 0) {
@@ -148,49 +173,28 @@ public:
         }
     }
 
-    // Copy assignment Operator
-    MCMCHandler& operator=(const MCMCHandler& other) noexcept {
-        if (this != &other) {
-            // Move the vector of shared_ptr
-            // cout << "Move assignment called" << endl;
-            step_drivers = other.step_drivers;
+    // Move constructor
+    MCMCHandler(MCMCHandler&& other) noexcept
+        : step_drivers(std::move(other.step_drivers)),  // Move the vector of shared_ptr
+          rng_engine(std::move(other.rng_engine)),      // Move the RNG object
+          walklength(other.walklength),
+          probabilities(std::move(other.probabilities)),  // Move the probabilities vector
+          num_steps(other.num_steps) {
+        // Transfer any additional state if needed
+    }
 
-            // Transfer other resources
-            rng_engine = other.rng_engine;
+    // Move assignment operator
+    MCMCHandler& operator=(MCMCHandler&& other) noexcept {
+        if (this != &other) {
+            step_drivers = std::move(other.step_drivers);  // Move the vector of shared_ptr
+            rng_engine = std::move(other.rng_engine);      // Move the RNG object
             walklength = other.walklength;
-            probabilities = other.probabilities;
+            probabilities = std::move(other.probabilities);  // Move the probabilities vector
             num_steps = other.num_steps;
         }
         return *this;
     }
     
-    // Move Constructor
-    MCMCHandler(MCMCHandler&& other) noexcept
-        : step_drivers(std::move(other.step_drivers)),  // Move the vector of shared_ptr
-          rng_engine(std::move(other.rng_engine)),  // Reference, no move needed
-          walklength(other.walklength),
-          probabilities(std::move(other.probabilities)),
-          num_steps(other.num_steps)
-    {
-        // cout << "Move constructor called" << endl;
-        // Transfer any additional state if needed
-    }
-
-    // Move Assignment Operator
-    // MCMCHandler& operator=(MCMCHandler&& other) noexcept {
-    //     if (this != &other) {
-    //         // Move the vector of shared_ptr
-    //         cout << "Move assignment called" << endl;
-    //         step_drivers = other.step_drivers;
-
-    //         // Transfer other resources
-    //         rng_engine = std::move(other.rng_engine);
-    //         walklength = other.walklength;
-    //         probabilities = other.probabilities;
-    //     }
-    //     return *this;
-    // }
-
     // Function to register a new move (step driver)
     void register_move(shared_ptr<StepDriverBase> move) {
         step_drivers.push_back(std::move(move));
@@ -213,36 +217,22 @@ public:
     }
 
     // Function to perform the random walk
-    bool perform_random_walk(WalkerConfig& walker, double Emax) {
+    WalkerConfig perform_random_walk(WalkerConfig& walker, double Emax) {
+        auto local_walker = walker;
         for (int step = 0; step < walklength; ++step) {
             int selected_driver = select_step();
             auto& driver = step_drivers[selected_driver];
+            step_sequence.push_back(driver->name);
 
             // Run the selected step driver
-            driver->run(walker, driver->step_size, Emax);
-
-            if (isinf(walker.energy)) {
-                return false;
-            }
+            driver->run(local_walker, driver->step_size, Emax);
         }
-        return true;
+        return local_walker;
     }
 
     const std::vector<std::shared_ptr<StepDriverBase>>& get_moves() const {
         return step_drivers;
     }
-
-    // Print acceptance rates for all registered step types
-    // void print_acc_rates() const {
-    //     std::cout << "Acceptance Rates for Step Types:" << std::endl;
-    //     std::cout << std::fixed << std::setprecision(2);
-
-    //     for (const auto& driver : step_drivers) {
-    //         double acc_rate = driver->calculate_acceptance_rate() * 100.0; // Convert to percentage
-    //         std::cout << "Step Type: " << driver->name
-    //                   << " - Acceptance Rate: " << acc_rate << "%" << std::endl;
-    //     }
-    // }
 
     VectorXd compute_acc_rates() const {
         VectorXd acc_rates(num_steps);
@@ -266,7 +256,7 @@ private:
 
     // Helper function to select a step driver based on the calculated probabilities
     int select_step() {
-        double rand_num = rng_engine.random_float();
+        double rand_num = rng_engine->random_float();
         double cumulative_prob = 0.0;
 
         for (size_t i = 0; i < probabilities.size(); ++i) {

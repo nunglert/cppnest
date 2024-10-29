@@ -20,6 +20,7 @@
 #include "MCMoves.hpp"
 #include "WalkerInitialization.hpp"
 #include "Logger.hpp"
+#include "DebugNS.hpp"
 
 namespace fs = std::filesystem;
 
@@ -41,6 +42,7 @@ std::string format_arg(const std::string& name, const T& val) {
         << std::left << std::setw(25) << val;
     return oss.str();
 }
+
 
 class NestedSampler {
 private:
@@ -75,9 +77,13 @@ private:
 
     std::mutex walker_mutex;
 
+    bool debug;
+    DebugNS debugger;
+
 public:
     // Constructor for NestedSampler
     NestedSampler(
+        bool debug,
         string working_dir,
         const string& out_file,
         const string& traj_file, 
@@ -129,7 +135,9 @@ public:
     )
     : 
     working_dir_(working_dir),
-    out(working_dir_ / fs::path(out_file)),
+    out(
+        out_file.empty() ? out_file : (working_dir_ / fs::path(out_file)).string()
+    ),
     walker_file(walker_file),
     structure_output_(
         std::make_shared<StructureOutput>(
@@ -156,7 +164,15 @@ public:
     adjust_stepsize_interval_(adjust_stepsize_interval),
     monitor_accrates_interval_(monitor_accrates_interval),
     traj_interval_(traj_interval),
-    snapshot_interval_(snapshot_interval)
+    snapshot_interval_(snapshot_interval),
+    debug(debug),
+    debugger(
+        working_dir_ / fs::path("ns.debug"),
+        working_dir_ / fs::path("ns.debug_extended"),
+        n_walkers, 
+        6, 
+        walklength / n_parallel
+    )
     {   
         out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
         out << format_arg("working_dir", working_dir) << newline;
@@ -209,18 +225,21 @@ public:
         out << newline;
         out.flush();
 
-
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
+        }
+
+        if (debug) {
+
         }
 
         // Initialize each MCMCHandler with distinct parameters
         for (unsigned int i = 0; i < n_parallel; ++i) {
             
             // auto sub_rng = std::make_shared<RNG>(rng_->split());
-            auto sub_rng = rng_->split();
+            auto sub_rng_ptr = make_shared<RNG>(rng_->split());
             MCMCHandler handler(
-                move(sub_rng),
+                sub_rng_ptr,
                 walklength,
                 n_parallel
             );
@@ -233,7 +252,7 @@ public:
                     sweep_step_size_max,
                     sweep_min_rate,
                     sweep_max_rate,
-                    *rng_,
+                    sub_rng_ptr,
                     n_atoms
                 );
                 handler.register_move(sweep_step);
@@ -247,7 +266,7 @@ public:
                     volume_step_size_max,
                     volume_min_rate,
                     volume_max_rate,
-                    *rng_,
+                    sub_rng_ptr,
                     volume_flat_V_prior,
                     min_volume_per_atom,
                     max_volume_per_atom
@@ -263,7 +282,7 @@ public:
                     volume_step_size_max,
                     volume_min_rate,
                     volume_max_rate,
-                    *rng_,
+                    sub_rng_ptr,
                     cell_min_aspect_ratio
                 );
                 handler.register_move(stretch_step);
@@ -277,7 +296,7 @@ public:
                     volume_step_size_max,
                     volume_min_rate,
                     volume_max_rate,
-                    *rng_,
+                    sub_rng_ptr,
                     cell_min_aspect_ratio
                 );
                 handler.register_move(shear_step);
@@ -290,6 +309,68 @@ public:
             handlers_.push_back(std::move(handler));
 
         }
+    }
+
+    // Move constructor
+    NestedSampler(NestedSampler&& other) noexcept
+        : working_dir_(std::move(other.working_dir_)),
+          out(std::move(other.out)),
+          walker_file(std::move(other.walker_file)),
+          structure_output_(std::move(other.structure_output_)),
+          energies_output_(std::move(other.energies_output_)),
+          rng_(std::move(other.rng_)),
+          jagla_model_(std::move(other.jagla_model_)),
+          handlers_(std::move(other.handlers_)),
+          stepsize_handler_(std::move(other.stepsize_handler_)),
+          walker_initializer_(std::move(other.walker_initializer_)),
+          walkers_(std::move(other.walkers_)),
+          walker_energies_(std::move(other.walker_energies_)),
+          sample_energies_(std::move(other.sample_energies_)),
+          n_walkers(other.n_walkers),
+          n_atoms(other.n_atoms),
+          n_parallel(other.n_parallel),
+          emax_(other.emax_),
+          min_distance_(other.min_distance_),
+          cell_min_aspect_ratio_(other.cell_min_aspect_ratio_),
+          adjust_stepsize_interval_(other.adjust_stepsize_interval_),
+          monitor_accrates_interval_(other.monitor_accrates_interval_),
+          traj_interval_(other.traj_interval_),
+          snapshot_interval_(other.snapshot_interval_),
+          iterations_(other.iterations_)
+    {
+        // Ensure mutex is not moved since it's not movable
+    }
+
+        // Move assignment operator
+    NestedSampler& operator=(NestedSampler&& other) noexcept {
+        if (this != &other) {
+            // Transfer ownership from 'other' to 'this'
+            working_dir_ = std::move(other.working_dir_);
+            out = std::move(other.out);
+            walker_file = std::move(other.walker_file);
+            structure_output_ = std::move(other.structure_output_);
+            energies_output_ = std::move(other.energies_output_);
+            rng_ = std::move(other.rng_);
+            jagla_model_ = std::move(other.jagla_model_);
+            handlers_ = std::move(other.handlers_);
+            stepsize_handler_ = std::move(other.stepsize_handler_);
+            walker_initializer_ = std::move(other.walker_initializer_);
+            walkers_ = std::move(other.walkers_);
+            walker_energies_ = std::move(other.walker_energies_);
+            sample_energies_ = std::move(other.sample_energies_);
+            n_walkers = other.n_walkers;
+            n_atoms = other.n_atoms;
+            n_parallel = other.n_parallel;
+            emax_ = other.emax_;
+            min_distance_ = other.min_distance_;
+            cell_min_aspect_ratio_ = other.cell_min_aspect_ratio_;
+            adjust_stepsize_interval_ = other.adjust_stepsize_interval_;
+            monitor_accrates_interval_ = other.monitor_accrates_interval_;
+            traj_interval_ = other.traj_interval_;
+            snapshot_interval_ = other.snapshot_interval_;
+            iterations_ = other.iterations_;
+        }
+        return *this;
     }
 
     // Method to initialize walkers using InitializeWalkers
@@ -315,13 +396,39 @@ public:
 
     void nsIteration() {
         // Update Emax
-        emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
+        // emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
+        if (debug) {
+            debugger.print_walker_quantities(walkers_);
+        }
+
         auto max_energy_it = std::max_element(walker_energies_.begin(), walker_energies_.end());
         int worst_index = std::distance(walker_energies_.begin(), max_energy_it);
-        double worst_energy = *max_energy_it;
+        double e_max_prev = emax_;
+        emax_ = *max_energy_it;
+
+        if (emax_ >= e_max_prev) {
+            if (iterations_ > 0) {
+                auto v = walker_energies_;
+                sort(v.begin(), v.end());
+                for (auto el : v) {
+                    std::cout << el << std::endl;
+                }
+                
+                std::ostringstream oss;
+                if (emax_ > e_max_prev) {
+                    oss << "New Emax above previous Emax in iteration " 
+                        << iterations_; 
+                    throw runtime_error(oss.str());
+                }
+
+                oss << "Emax not decreasing in iteration " 
+                    << iterations_; 
+                throw runtime_error(oss.str());
+            }
+        }
 
         // Store the worst walker for sampling
-        sample_energies_.push_back(worst_energy);
+        sample_energies_.push_back(emax_);
 
         if (iterations_ % monitor_accrates_interval_ == 0) {
             print_acc_rates();
@@ -332,21 +439,26 @@ public:
         if (iterations_ % snapshot_interval_ == 0) {
             structure_output_->saveWalkerConfigs(walkers_, walker_file);
         }
-
-        // Save the worst walker to the output file
-        structure_output_->saveWalkerConfig(walkers_[worst_index]);
-        energies_output_->writeIterationData(iterations_, worst_energy, walkers_[worst_index].volume);
-
-        vector<int> walk_indices;
-        for (int i = 0; i < n_parallel; i++) {
-            while (true) {
-                auto clone_index = rng_->random_int(0, walkers_.size() - 1);
-                if (clone_index != worst_index) {
-                    walk_indices.push_back(clone_index);
-                    break;
-                };
-            }
+        if (iterations_ % traj_interval_ == 0) {
+            structure_output_->saveWalkerConfig(walkers_[worst_index]);
         }
+
+        energies_output_->writeIterationData(iterations_, emax_, walkers_[worst_index].volume);
+
+        // vector<int> walk_indices;
+        // for (int i = 0; i < n_parallel; i++) {
+        //     while (true) {
+        //         auto clone_index = rng_->random_int(0, walkers_.size() - 1);
+        //         if (clone_index != worst_index) {
+        //             walk_indices.push_back(clone_index);
+        //             break;
+        //         };
+        //     }
+        // }
+
+        auto walk_indices = rng_->get_walk_targets(
+            n_parallel, worst_index, n_walkers
+        );
 
         // Use first sampled index as source for clone, copy its configuration
         // to culled index. Delete the clone source index from walk_indices
@@ -360,11 +472,23 @@ public:
         // Parallelize the random walks with OpenMP
         #pragma omp parallel for num_threads(n_parallel)
         for (int i = 0; i < n_parallel; ++i) {
-            auto local_walker = walkers_[i];
-            handlers_[i].perform_random_walk(local_walker, emax_);
-            walkers_[i] = local_walker;
+            auto walk_idx = walk_indices[i];
+            walkers_[walk_idx] = handlers_[i].perform_random_walk(
+                walkers_[walk_idx], emax_
+            );
+            walker_energies_[walk_idx] = walkers_[walk_idx].energy;
+            // auto local_walker = std::move(walkers_[i]);
+            // handlers_[i].perform_random_walk(local_walker, emax_);
+            // walkers_[i] = std::move(local_walker);
         }
 
+        if (debug) {
+            std::vector<std::vector<string>> step_sequences;
+            for (int i = 0; i < n_parallel; ++i) {
+                step_sequences.push_back(handlers_[i].step_sequence);
+            }
+            debugger.print_random_walks(walk_indices, step_sequences);
+        }
 
         out.flush();
         iterations_++;

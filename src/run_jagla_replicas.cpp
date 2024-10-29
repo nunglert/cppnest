@@ -43,6 +43,11 @@ int main(int argc, char* argv[]) {
     argparse::ArgumentParser program("NestedSampler Runner");
 
     // Define command-line arguments
+    program.add_argument("--debug")
+        .help("Whether to write debug information with DebugNS")
+        .default_value(false)
+        .implicit_value(true);
+
     program.add_argument("--working_dir")
         .help("Working dir where files are written")
         .default_value(std::string(std::filesystem::current_path()))
@@ -261,6 +266,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Extract arguments
+    bool debug = program.get<bool>("--debug");
     std::string working_dir = program.get<std::string>("--working_dir");
     int walklength = program.get<int>("--walklength");
     std::vector<double> pressures = parse_pressures(program.get<std::string>("--pressures"));
@@ -315,6 +321,7 @@ int main(int argc, char* argv[]) {
     // Initialize NestedSampler with parsed arguments
     try {
         ReplicaNestedSampler sampler(
+            debug,
             rng_seed,
             // n_replicas,
             n_iterations,

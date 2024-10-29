@@ -28,7 +28,7 @@ public:
             throw runtime_error("Need pressure >= 0");
         }
     }
-
+    
     void eval_energy(WalkerConfig &walker) {
         double energy = 0;
         if (pressure > 0) {
@@ -84,6 +84,32 @@ public:
     cutoff(3.0)
     {
         cutoff_sq = cutoff * cutoff;
+    }
+
+    // Move constructor
+    JaglaModel(JaglaModel&& other) noexcept
+        : InteractionModelBase(std::move(other)),
+          sigma(other.sigma),
+          d_a(other.d_a),
+          w_a(other.w_a),
+          w_r(other.w_r),
+          cutoff(other.cutoff),
+          cutoff_sq(other.cutoff_sq),
+          pressure(other.pressure) {}
+
+    // Move assignment operator
+    JaglaModel& operator=(JaglaModel&& other) noexcept {
+        if (this != &other) {
+            InteractionModelBase::operator=(std::move(other));
+            sigma = other.sigma;
+            d_a = other.d_a;
+            w_a = other.w_a;
+            w_r = other.w_r;
+            cutoff = other.cutoff;
+            cutoff_sq = other.cutoff_sq;
+            pressure = other.pressure;
+        }
+        return *this;
     }
 
     // Method to initialize the model with parameters
