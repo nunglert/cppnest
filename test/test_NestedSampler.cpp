@@ -185,6 +185,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     std::string traj_file = "ns_test.traj";
     std::string walker_file = "ns_test.walkers";
     std::string energies_file = "ns_test.energies";
+    std::string debug_file = "ns_test.debug";
     int walklength = 100;
     double pressure = 1.0;
     double step_adjust_factor = 1.5;
@@ -239,6 +240,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         traj_file,
         walker_file,
         energies_file,
+        debug_file,
         walklength,
         pressure,
         step_adjust_factor,

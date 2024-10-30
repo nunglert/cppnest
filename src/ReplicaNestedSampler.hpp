@@ -94,10 +94,11 @@ public:
             unsigned int seed = rng_seed + i;  // Unique RNG seed for each sampler
 
             // Construct unique filenames for each simulation
-            std::string out_file = "ns_" + std::to_string(i) + ".out";
-            std::string traj_file = "traj_" + std::to_string(i) + ".dat";
-            std::string walker_file = "walkers_" + std::to_string(i) + ".dat";
-            std::string energies_file = "energies_" + std::to_string(i) + ".dat";
+            std::string out_file = "ns." + std::to_string(i) + ".out";
+            std::string traj_file = "ns." + std::to_string(i) + ".traj";
+            std::string walker_file = "ns." + std::to_string(i) + ".walkers";
+            std::string energies_file = "ns." + std::to_string(i) + ".energies";
+            std::string debug_file = "ns." + std::to_string(i) + ".debug";
 
             // Initialize each NestedSampler with unique parameters
             samplers_.emplace_back(
@@ -107,6 +108,7 @@ public:
                 traj_file,
                 walker_file,
                 energies_file,
+                debug_file,
                 walklength,
                 pressure,
                 step_adjust_factor,

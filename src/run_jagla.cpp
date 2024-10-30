@@ -63,6 +63,11 @@ int main(int argc, char* argv[]) {
         .default_value(std::string("ns.energies"))
         .required();
 
+    program.add_argument("--debug_file")
+        .help("Output filename for debug file")
+        .default_value(std::string("ns.debug"))
+        .required();
+
     program.add_argument("--walklength")
         .help("Length of the random walk")
         .default_value(100)
@@ -136,7 +141,7 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--volume_step_size_max")
         .help("Maximum step size for volume adjustment")
-        .default_value(1.0)
+        .default_value(10.0)
         .scan<'g', double>();
 
     program.add_argument("--volume_min_rate")
@@ -219,7 +224,7 @@ int main(int argc, char* argv[]) {
 
     program.add_argument("--sweep_step_size_max")
         .help("Maximum step size for atomic sweep")
-        .default_value(1.0)
+        .default_value(10.0)
         .scan<'g', double>();
 
     program.add_argument("--sweep_min_rate")
@@ -284,6 +289,7 @@ int main(int argc, char* argv[]) {
     std::string traj_file = program.get<std::string>("--traj_file");
     std::string walker_file = program.get<std::string>("--walker_file");
     std::string energies_file = program.get<std::string>("--energies_file");
+    std::string debug_file = program.get<std::string>("--debug_file");
     int walklength = program.get<int>("--walklength");
     double pressure = program.get<double>("--pressure");
     double step_adjust_factor = program.get<double>("--step_adjust_factor");
@@ -354,6 +360,7 @@ int main(int argc, char* argv[]) {
             traj_file,
             walker_file,
             energies_file,
+            debug_file,
             walklength,
             pressure,
             step_adjust_factor,

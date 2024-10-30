@@ -1,0 +1,2 @@
+#!/usr/bin/bash
+valgrind --tool=callgrind --cache-sim=no --branch-sim=no --instr-atstart=no  --dump-every-bb=100000  /home/nunglert/code/toyns/build/src/run_jagla_replicas --debug --n_atoms 8 --n_walkers 10 --n_iterations 10 --pressures 0.1,0.2 --sweep_ncalls 1 --volume_ncalls 1  --stretch_ncalls 1  --shear_ncalls 1 --n_parallel 4 --walklength 1000

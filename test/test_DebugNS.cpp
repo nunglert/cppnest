@@ -39,6 +39,33 @@ std::vector<std::string> generate_random_strings(int N) {
     return result;
 }
 
+
+std::vector<Eigen::VectorXd> generate_step_sizes(
+    int n_parallel, int n_steps
+) {
+    std::vector<Eigen::VectorXd> step_sizes;
+    step_sizes.reserve(n_parallel);
+
+    // Random number generator setup
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_real_distribution<> dist(0.0, 1.0);
+
+    // Generate n_parallel VectorXds, each of length n_steps
+    for (int i = 0; i < n_parallel; ++i) {
+        Eigen::VectorXd step_size(n_steps);
+        
+        // Populate each step in the VectorXd with a random value
+        for (int j = 0; j < n_steps; ++j) {
+            step_size(j) = dist(gen);
+        }
+
+        step_sizes.push_back(step_size);
+    }
+
+    return step_sizes;
+}
+
 std::vector<WalkerConfig> generate_walkers(int n_walkers, int num_atoms) {
     std::vector<WalkerConfig> walkers;
     walkers.reserve(n_walkers);
@@ -93,7 +120,7 @@ void test_print_walker_indices() {
     DebugNS debugger(filename, filename_extended, n_walkers, width, n_walklength);
 
     // Call the method to print walker indices
-    debugger.print_walker_indices();
+    debugger.print_walker_indices(0);
     debugger.print_walker_quantities(walkers);
 
     auto walk_indices = create_walk_indices(n_parallel, n_walkers - 1);
@@ -108,6 +135,13 @@ void test_print_walker_indices() {
 
     debugger.print_random_walks(walk_indices, step_sequences);
 
+    auto step_sizes = generate_step_sizes(n_parallel, 2);
+
+    std::vector<std::string> names;
+    names.push_back("vol");
+    names.push_back("swe");
+
+    debugger.print_walk_property(walk_indices, step_sizes, names);
 
 
 }

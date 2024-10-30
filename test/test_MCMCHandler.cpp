@@ -62,7 +62,7 @@ void testStepsizeHandler() {
     // Create a StepsizeHandler with an adjustment factor of 2 (doubling/halving)
     int adjust_factor = 2;
     int n_samples_per_move_type = 5;
-    Logger out("");
+    auto out = make_shared<Logger>("");
 
     StepsizeHandler stepsize_handler(out, main_rng, adjust_factor,n_samples_per_move_type);
 
@@ -120,7 +120,7 @@ void testStepsizeHandler() {
 }
 
 void test_StepsizeHandler_move_constructor() {
-    Logger logger;  // Create a Logger instance to pass by reference
+    auto logger = make_shared<Logger>("");
     RNG rng_engine; // Create an RNG instance to pass by reference
 
     // Create an original StepsizeHandler
@@ -135,14 +135,14 @@ void test_StepsizeHandler_move_constructor() {
     assert(moved_handler.adjust_step_factor_ == 0.5);
     assert(moved_handler.n_samples_per_move_type_ == 20);
     assert(moved_handler.min_threshold == 1.e-12);
-    logger << "Logger still working" << newline;
+    *logger << "Logger still working" << newline;
 
     std::cout << "test_StepsizeHandler_move_constructor passed.\n";
 }
 
 // Test function for the StepsizeHandler move assignment operator
 void test_StepsizeHandler_move_assignment_operator() {
-    Logger logger;  // Create a Logger instance to pass by reference
+    auto logger = make_shared<Logger>("");
     RNG rng_engine; // Create an RNG instance to pass by reference
 
     // Create an initial handler and a new handler for move assignment
@@ -157,7 +157,7 @@ void test_StepsizeHandler_move_assignment_operator() {
     assert(handler2.adjust_step_factor_ == 1.0);
     assert(handler2.n_samples_per_move_type_ == 30);
     assert(handler2.min_threshold == 1.e-12);
-    logger << "Logger still working" << newline;
+    *logger << "Logger still working" << newline;
 
     std::cout << "test_StepsizeHandler_move_assignment_operator passed.\n";
 }
@@ -189,7 +189,7 @@ void test_full_auto_adjust() {
         0.8,     // Max acceptance rate
         rng_engine      // RNG reference
     );
-    Logger out("");
+    auto out = make_shared<Logger>("");
 
     // Create a StepsizeHandler
     StepsizeHandler stepsize_handler(out, main_rng, 1.5, 2); // Step adjustment factor set to 2

@@ -94,7 +94,7 @@ void testShearStepDriver() {
     // Initialize WalkerConfig
     WalkerConfig walker(
         Eigen::MatrixXd::Random(10, 3),
-        Eigen::Matrix3d::Identity()
+        Eigen::Matrix3d::Identity() * 3
     );
 
     // Create ShearStepDriver instance

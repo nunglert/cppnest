@@ -259,7 +259,10 @@ public:
     // Overridden run method to perform the volume step
     int run(WalkerConfig& walker, double step_size, double Emax) override {
         auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
-        if (p_accept < rng_engine->random_float()) return 0;
+        if (p_accept < rng_engine->random_float()) {
+            update_statistics(0, 1);
+            return 0;
+        }
 
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
@@ -272,14 +275,6 @@ public:
         bool minvol_crit = new_vol < (min_volume_per_atom * walker.positions.rows());
 
         auto reject_shape = maxvol_crit || minvol_crit;
-
-        // bool reject_shape = check_cell_shape_criteria(
-        //     walker.cell, 
-        //     min_volume_per_atom, 
-        //     max_volume_per_atom, 
-        //     0.0, 
-        //     walker.positions.rows()
-        // );
 
         if (reject_shape) {
             walker.cell = old_cell;
@@ -370,7 +365,11 @@ public:
 
         double new_vol = get_volume(walker.cell);
         bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
-        if (min_aspect_crit) return 0;
+        if (min_aspect_crit) {
+            walker.cell = old_cell;
+            update_statistics(0, 1);
+            return 0;
+        }
 
         walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
 
@@ -467,7 +466,11 @@ public:
 
         double new_vol = get_volume(walker.cell);
         bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
-        if (min_aspect_crit) return 0;
+        if (min_aspect_crit) {
+            walker.cell = old_cell;
+            update_statistics(0, 1);
+            return 0;
+        }
 
         walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
 

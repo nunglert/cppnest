@@ -14,7 +14,7 @@
 
 class StepsizeHandler {
 public:
-    Logger& out;
+    shared_ptr<Logger> out;
     RNG& rng_engine;
     int max_iterations_ = 50;
     double min_threshold = 1.e-12;
@@ -23,7 +23,7 @@ public:
     
     // Constructor with adjustment factor
     StepsizeHandler(
-        Logger& out,
+        shared_ptr<Logger> out,
         RNG& rng_engine,
         double adjust_step_factor,
         int n_samples_per_move_type
@@ -95,7 +95,7 @@ public:
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
-        out << "Adjusted " << move->name 
+        *out << "Adjusted " << move->name 
              << " to " << move->step_size 
              << " (rate: " << acc_rate << ")"
              << newline;
@@ -112,7 +112,7 @@ public:
 
         while (true) {
             if (iteration > max_iterations_) {
-                throw runtime_error("Exceeded max_iterations!");
+                throw runtime_error("full_auto_adjust exceeded max_iterations!");
             }
             if (step_driver->step_size >= step_driver->step_size_max) break;
             double total_accepted = 0;
@@ -250,6 +250,32 @@ public:
             step_sizes(index++) = driver->step_size;
         }
         return step_sizes;
+    }
+
+    VectorXd get_tried_steps() const {
+        VectorXd tried_steps(num_steps);
+        int index = 0;
+        for (const auto& driver : step_drivers) {
+            tried_steps(index++) = driver->get_tried_steps();
+        }
+        return tried_steps;
+    }
+
+    VectorXd get_acc_steps() const {
+        VectorXd acc_steps(num_steps);
+        int index = 0;
+        for (const auto& driver : step_drivers) {
+            acc_steps(index++) = driver->get_accepted_steps();
+        }
+        return acc_steps;
+    }
+
+    vector<string> get_step_names() const {
+        vector<string> step_names;
+        for (const auto& driver : step_drivers) {
+            step_names.push_back(driver->name);
+        }
+        return step_names;
     }
 
 private:

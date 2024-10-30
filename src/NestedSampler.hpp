@@ -47,7 +47,7 @@ std::string format_arg(const std::string& name, const T& val) {
 class NestedSampler {
 private:
     fs::path working_dir_;
-    Logger out;
+    std::shared_ptr<Logger> out;
     string walker_file;
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
@@ -89,6 +89,7 @@ public:
         const string& traj_file, 
         const string& walker_file, 
         const string& energies_file, 
+        const string& debug_file, 
         int walklength,                     
         double pressure,                    
         double step_adjust_factor,             
@@ -136,9 +137,11 @@ public:
     : 
     working_dir_(working_dir),
     out(
-        out_file.empty() ? out_file : (working_dir_ / fs::path(out_file)).string()
+        std::make_shared<Logger>(
+            out_file.empty() ? out_file : (working_dir_ / fs::path(out_file)).string()
+        )
     ),
-    walker_file(walker_file),
+    walker_file(working_dir_ / fs::path(walker_file)),
     structure_output_(
         std::make_shared<StructureOutput>(
             working_dir_ / fs::path(traj_file)
@@ -167,63 +170,63 @@ public:
     snapshot_interval_(snapshot_interval),
     debug(debug),
     debugger(
-        working_dir_ / fs::path("ns.debug"),
-        working_dir_ / fs::path("ns.debug_extended"),
+        working_dir_ / fs::path(debug_file),
+        working_dir_ / fs::path(debug_file + string("_extended")),
         n_walkers, 
         6, 
         walklength / n_parallel
     )
     {   
-        out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
-        out << format_arg("working_dir", working_dir) << newline;
-        out << format_arg("out_file", out_file) << newline;
-        out << format_arg("traj_file", traj_file) << newline;
-        out << format_arg("walker_file", walker_file) << newline;
-        out << format_arg("energies_file", energies_file) << newline;
-        out << format_arg("walklength", walklength) << newline;
-        out << format_arg("pressure", pressure) << newline;
-        out << format_arg("step_adjust_factor", step_adjust_factor) << newline;
-        out << format_arg("n_samples_per_move_type", n_samples_per_move_type) << newline;
-        out << format_arg("rng_seed", rng_seed) << newline;
-        out << format_arg("min_volume_per_atom", min_volume_per_atom) << newline;
-        out << format_arg("max_volume_per_atom", max_volume_per_atom) << newline;
-        out << format_arg("n_walkers", n_walkers) << newline;
-        out << format_arg("n_atoms", n_atoms) << newline;
-        out << format_arg("n_parallel", n_parallel) << newline;
-        out << format_arg("min_distance", min_distance) << newline;
-        out << format_arg("cell_min_aspect_ratio", cell_min_aspect_ratio) << newline;
+        *out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
+        *out << format_arg("working_dir", working_dir) << newline;
+        *out << format_arg("out_file", out_file) << newline;
+        *out << format_arg("traj_file", traj_file) << newline;
+        *out << format_arg("walker_file", walker_file) << newline;
+        *out << format_arg("energies_file", energies_file) << newline;
+        *out << format_arg("walklength", walklength) << newline;
+        *out << format_arg("pressure", pressure) << newline;
+        *out << format_arg("step_adjust_factor", step_adjust_factor) << newline;
+        *out << format_arg("n_samples_per_move_type", n_samples_per_move_type) << newline;
+        *out << format_arg("rng_seed", rng_seed) << newline;
+        *out << format_arg("min_volume_per_atom", min_volume_per_atom) << newline;
+        *out << format_arg("max_volume_per_atom", max_volume_per_atom) << newline;
+        *out << format_arg("n_walkers", n_walkers) << newline;
+        *out << format_arg("n_atoms", n_atoms) << newline;
+        *out << format_arg("n_parallel", n_parallel) << newline;
+        *out << format_arg("min_distance", min_distance) << newline;
+        *out << format_arg("cell_min_aspect_ratio", cell_min_aspect_ratio) << newline;
 
-        out << format_arg("sweep_ncalls", sweep_ncalls) << newline;
-        out << format_arg("sweep_step_size", sweep_step_size) << newline;
-        out << format_arg("sweep_step_size_max", sweep_step_size_max) << newline;
-        out << format_arg("sweep_min_rate", sweep_min_rate) << newline;
-        out << format_arg("sweep_max_rate", sweep_max_rate) << newline;
+        *out << format_arg("sweep_ncalls", sweep_ncalls) << newline;
+        *out << format_arg("sweep_step_size", sweep_step_size) << newline;
+        *out << format_arg("sweep_step_size_max", sweep_step_size_max) << newline;
+        *out << format_arg("sweep_min_rate", sweep_min_rate) << newline;
+        *out << format_arg("sweep_max_rate", sweep_max_rate) << newline;
 
-        out << format_arg("volume_ncalls", volume_ncalls) << newline;
-        out << format_arg("volume_step_size", volume_step_size) << newline;
-        out << format_arg("volume_step_size_max", volume_step_size_max) << newline;
-        out << format_arg("volume_min_rate", volume_min_rate) << newline;
-        out << format_arg("volume_max_rate", volume_max_rate) << newline;
-        out << format_arg("volume_flat_V_prior", volume_flat_V_prior) << newline;
+        *out << format_arg("volume_ncalls", volume_ncalls) << newline;
+        *out << format_arg("volume_step_size", volume_step_size) << newline;
+        *out << format_arg("volume_step_size_max", volume_step_size_max) << newline;
+        *out << format_arg("volume_min_rate", volume_min_rate) << newline;
+        *out << format_arg("volume_max_rate", volume_max_rate) << newline;
+        *out << format_arg("volume_flat_V_prior", volume_flat_V_prior) << newline;
 
-        out << format_arg("stretch_ncalls", stretch_ncalls) << newline;
-        out << format_arg("stretch_step_size", stretch_step_size) << newline;
-        out << format_arg("stretch_step_size_max", stretch_step_size_max) << newline;
-        out << format_arg("stretch_min_rate", stretch_min_rate) << newline;
-        out << format_arg("stretch_max_rate", stretch_max_rate) << newline;
+        *out << format_arg("stretch_ncalls", stretch_ncalls) << newline;
+        *out << format_arg("stretch_step_size", stretch_step_size) << newline;
+        *out << format_arg("stretch_step_size_max", stretch_step_size_max) << newline;
+        *out << format_arg("stretch_min_rate", stretch_min_rate) << newline;
+        *out << format_arg("stretch_max_rate", stretch_max_rate) << newline;
 
-        out << format_arg("shear_ncalls", shear_ncalls) << newline;
-        out << format_arg("shear_step_size", shear_step_size) << newline;
-        out << format_arg("shear_step_size_max", shear_step_size_max) << newline;
-        out << format_arg("shear_min_rate", shear_min_rate) << newline;
-        out << format_arg("shear_max_rate", shear_max_rate) << newline;
+        *out << format_arg("shear_ncalls", shear_ncalls) << newline;
+        *out << format_arg("shear_step_size", shear_step_size) << newline;
+        *out << format_arg("shear_step_size_max", shear_step_size_max) << newline;
+        *out << format_arg("shear_min_rate", shear_min_rate) << newline;
+        *out << format_arg("shear_max_rate", shear_max_rate) << newline;
 
-        out << format_arg("adjust_stepsize_interval", adjust_stepsize_interval) << newline;
-        out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
-        out << format_arg("traj_interval", traj_interval) << newline;
-        out << format_arg("snapshot_interval", snapshot_interval) << newline;
-        out << newline;
-        out.flush();
+        *out << format_arg("adjust_stepsize_interval", adjust_stepsize_interval) << newline;
+        *out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
+        *out << format_arg("traj_interval", traj_interval) << newline;
+        *out << format_arg("snapshot_interval", snapshot_interval) << newline;
+        *out << newline;
+        out->flush();
 
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
@@ -336,12 +339,13 @@ public:
           monitor_accrates_interval_(other.monitor_accrates_interval_),
           traj_interval_(other.traj_interval_),
           snapshot_interval_(other.snapshot_interval_),
-          iterations_(other.iterations_)
+          iterations_(other.iterations_),
+          debugger(std::move(other.debugger))
     {
         // Ensure mutex is not moved since it's not movable
     }
 
-        // Move assignment operator
+    // Move assignment operator
     NestedSampler& operator=(NestedSampler&& other) noexcept {
         if (this != &other) {
             // Transfer ownership from 'other' to 'this'
@@ -369,6 +373,8 @@ public:
             traj_interval_ = other.traj_interval_;
             snapshot_interval_ = other.snapshot_interval_;
             iterations_ = other.iterations_;
+            debugger = std::move(other.debugger);
+
         }
         return *this;
     }
@@ -398,6 +404,7 @@ public:
         // Update Emax
         // emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
         if (debug) {
+            debugger.print_walker_indices(iterations_);
             debugger.print_walker_quantities(walkers_);
         }
 
@@ -421,9 +428,9 @@ public:
                     throw runtime_error(oss.str());
                 }
 
-                oss << "Emax not decreasing in iteration " 
+                oss << "WARNING: Emax not decreasing in iteration " 
                     << iterations_; 
-                throw runtime_error(oss.str());
+                *out << oss.str() << newline;
             }
         }
 
@@ -437,24 +444,15 @@ public:
             adjustStepSizes();
         }
         if (iterations_ % snapshot_interval_ == 0) {
-            structure_output_->saveWalkerConfigs(walkers_, walker_file);
+            structure_output_->saveWalkerConfigs(
+                walkers_, walker_file, false
+            );
         }
         if (iterations_ % traj_interval_ == 0) {
             structure_output_->saveWalkerConfig(walkers_[worst_index]);
         }
 
         energies_output_->writeIterationData(iterations_, emax_, walkers_[worst_index].volume);
-
-        // vector<int> walk_indices;
-        // for (int i = 0; i < n_parallel; i++) {
-        //     while (true) {
-        //         auto clone_index = rng_->random_int(0, walkers_.size() - 1);
-        //         if (clone_index != worst_index) {
-        //             walk_indices.push_back(clone_index);
-        //             break;
-        //         };
-        //     }
-        // }
 
         auto walk_indices = rng_->get_walk_targets(
             n_parallel, worst_index, n_walkers
@@ -488,9 +486,38 @@ public:
                 step_sequences.push_back(handlers_[i].step_sequence);
             }
             debugger.print_random_walks(walk_indices, step_sequences);
+
+            vector<VectorXd> ss;
+            vector<VectorXd> acc;
+            vector<VectorXd> tried;
+            for (const auto& handler : handlers_) {
+                ss.push_back(handler.get_step_sizes());
+                acc.push_back(handler.get_acc_steps());
+                tried.push_back(handler.get_tried_steps());
+            }
+
+            auto names = handlers_[0].get_step_names();
+            debugger.print_walk_property(
+                walk_indices, 
+                ss, 
+                names,
+                "ss "
+            );
+            debugger.print_walk_property(
+                walk_indices, 
+                acc, 
+                names,
+                "acc "
+            );
+            debugger.print_walk_property(
+                walk_indices, 
+                tried, 
+                names,
+                "try "
+            );
         }
 
-        out.flush();
+        out->flush();
         iterations_++;
     }
 
@@ -498,11 +525,11 @@ public:
         const int column_width = 15; // Set column width for alignment
 
         // Print the names of the step types
-        out << "Step Types: ";
+        *out << "Step Types: ";
         for (const auto& driver : handlers_[0].step_drivers) {
-            out << std::setw(column_width) << driver->get_name();
+            *out << std::setw(column_width) << driver->get_name();
         }
-        out << newline;
+        *out << newline;
 
         VectorXd total_rates(handlers_[0].num_steps);
         total_rates.setZero();
@@ -512,17 +539,17 @@ public:
         total_rates /= n_parallel;
 
         // Print the acceptance rates
-        out << "Acc. Rates: ";
-        out << std::fixed << std::setprecision(4);
+        *out << "Acc. Rates: ";
+        *out << std::fixed << std::setprecision(4);
         for (double rate : total_rates) {
-            out << std::setw(column_width) << rate;
+            *out << std::setw(column_width) << rate;
         }
-        out << newline;
+        *out << newline;
     }
 
     // Function to adjust stepsizes based on acceptance rates
     void adjustStepSizes() {
-        out << "... Adjusting stepsizes" << newline;
+        *out << "... Adjusting stepsizes" << newline;
 
         auto num_steps = handlers_[0].num_steps;
         // Compute average step sizes from parallel MCMCHandlers
@@ -531,6 +558,7 @@ public:
         for (const auto& handler : handlers_) {
             avg_step_sizes += handler.get_step_sizes();
         }
+        
 
         // Setting average step sizes to first MCMCHandler, which is used for 
         // setting step sizes
@@ -569,21 +597,21 @@ public:
 
     // Run the nested sampling process
     void run(int max_iterations) {
-        out << "... Initializing walkers" << newline;
+        *out << "... Initializing walkers" << newline;
         initializeWalkers(); 
 
-        out << "... Starting nested sampling loop" << newline;
+        *out << "... Starting nested sampling loop" << newline;
         for (int i = 0; i < max_iterations; ++i) {
             // nsIteration_serial();
             nsIteration();
 
             if (i > 100 && checkConvergence()) {
-                out << "Convergence reached after " << i << " iterations." << newline;
+                *out << "Convergence reached after " << i << " iterations." << newline;
                 break;
             }
         }
 
-        out << "Finished nested sampling at: " << getCurrentTimestamp() << newline;
+        *out << "Finished nested sampling at: " << getCurrentTimestamp() << newline;
 
     }
 
