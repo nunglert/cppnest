@@ -222,10 +222,11 @@ void StructureOutput::saveWalkerConfigs(
     const std::string& filename,
     bool append
 ) {
-    bool first_write = !append;
+    bool first_write = !append;  // Determines if we overwrite or append
+
     for (const auto& w : walkers) {
-        saveWalkerConfig(w, filename, first_write ? false : true);
-        first_write = true;
+        saveWalkerConfig(w, filename, first_write);  // Write the first configuration based on the append flag
+        first_write = true;  // After the first write, all subsequent writes will append
     }
 }
 

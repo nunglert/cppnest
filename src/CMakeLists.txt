@@ -55,8 +55,11 @@ cmake_minimum_required(VERSION 3.12)
     add_library(DebugNS INTERFACE)
     target_include_directories(DebugNS INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     
+    add_library(ReplicaExchange INTERFACE)
+    target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+    
 
-# executables
+    # executables
     add_executable(run_jagla run_jagla.cpp)
     target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
     target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS})

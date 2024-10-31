@@ -256,6 +256,11 @@ int main(int argc, char* argv[]) {
         .default_value(true)
         .implicit_value(true);
 
+    program.add_argument("--num_exchange_cycles")
+        .help("Number of replica exchange swaps attempted in sequence")
+        .default_value(10)
+        .scan<'i', int>();
+
     try {
         // Parse the arguments
         program.parse_args(argc, argv);
@@ -317,11 +322,13 @@ int main(int argc, char* argv[]) {
     int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
     int traj_interval = program.get<int>("--traj_interval");
     int snapshot_interval = program.get<int>("--snapshot_interval");
+    int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     
     // Initialize NestedSampler with parsed arguments
     try {
         ReplicaNestedSampler sampler(
             debug,
+            working_dir,
             rng_seed,
             // n_replicas,
             n_iterations,
@@ -365,7 +372,9 @@ int main(int argc, char* argv[]) {
             adjust_stepsize_interval,
             monitor_accrates_interval,
             traj_interval,
-            snapshot_interval
+            snapshot_interval,
+
+            num_exchange_cycles
         );
 
         // Run the nested sampling process

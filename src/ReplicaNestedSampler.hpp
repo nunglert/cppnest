@@ -2,6 +2,7 @@
 #define ReplicaNestedSampler_HPP
 
 #include "NestedSampler.hpp"
+#include "ReplicaExchange.hpp"
 #include <filesystem>
 #include <iostream>
 #include <chrono>
@@ -19,10 +20,14 @@ public:
     int max_iterations_;                 // Maximum number of iterations per sampler
     std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
+    std::shared_ptr<RNG> rng_; 
+    ReplicaExchange exchange_handler; 
+    string working_dir; 
     
     // Constructor for ReplicaNestedSampler
     ReplicaNestedSampler(
         bool debug,
+        string working_dir,
         int rng_seed,
         int max_iterations,
         int walklength,
@@ -65,10 +70,20 @@ public:
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
-        bool traj_interval,
-        bool snapshot_interval
+        int traj_interval,
+        int snapshot_interval,
+
+        int num_exchange_cycles
     ) 
-        : max_iterations_(max_iterations) 
+        : max_iterations_(max_iterations), 
+        exchange_handler(
+            pressures.size(),
+            n_walkers,
+            num_exchange_cycles,
+            make_shared<RNG>(rng_seed),
+            pressures
+        ),
+        working_dir(working_dir)
     {   
         num_samplers_ = pressures.size();
 
@@ -84,14 +99,13 @@ public:
             throw runtime_error(oss.str());
         }
 
-
         // Set up the output directory
         setup_output_directory();
 
         // Initialize NestedSampler instances with different pressures and seeds
         for (int i = 0; i < num_samplers_; ++i) {
             double pressure = pressures[i];  // Unique pressure for each sampler
-            unsigned int seed = rng_seed + i;  // Unique RNG seed for each sampler
+            unsigned int seed = rng_seed + i;  // TODO: make this properly
 
             // Construct unique filenames for each simulation
             std::string out_file = "ns." + std::to_string(i) + ".out";
@@ -164,22 +178,33 @@ public:
     void run_all() {
         
         for (int i_ns_step = 0; i_ns_step < max_iterations_; i_ns_step++) {
+
+            // Perform the MCMC random walks
             #pragma omp parallel for num_threads(num_samplers_)
             for (int i = 0; i < num_samplers_; ++i) {
-                // samplers_[i].nsIteration();
-
                 auto local_sampler = std::move(samplers_[i]);
                 local_sampler.nsIteration();
                 samplers_[i] = std::move(local_sampler);
-
-                // auto start = std::chrono::high_resolution_clock::now();
-                // samplers_[i]->nsIteration();
-                // auto end = std::chrono::high_resolution_clock::now();
-                // std::chrono::duration<double> duration = end - start;
-                // std::cout   << "Running NestedSampler instance " 
-                //             << i << " took " << duration.count()
-                //             << std::endl;
             }
+
+
+            // Perform the replica-exchange steps
+            std::vector<std::vector<WalkerConfig>> walker_pools;
+            std::vector<double> all_Emax;
+            for (int i = 0; i < num_samplers_; ++i) {
+                walker_pools.push_back(
+                    std::move(samplers_[i].get_walkers())
+                );
+                all_Emax.push_back(samplers_[i].emax_);
+            }
+
+            exchange_handler.doPressureSwapStep(walker_pools, all_Emax);
+
+            for (int i = 0; i < num_samplers_; ++i) {
+                samplers_[i].walkers_= std::move(walker_pools[i]);
+            }
+            exchange_handler.printAcceptanceRates();
+
         }
         std::cout << "All NestedSampler instances completed." << std::endl;
     }
@@ -189,7 +214,7 @@ private:
     // Set up the output directory
     void setup_output_directory() {
         // Determine the output directory path relative to the current working directory
-        output_directory_ = fs::current_path() / "output_data";
+        output_directory_ = fs::path(working_dir) / "output_data";
 
         // Create the directory if it doesn't exist
         if (!fs::exists(output_directory_)) {

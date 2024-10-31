@@ -85,6 +85,11 @@ public:
         return indices;
     }
 
+    int sampleIndex(const std::vector<double>& probabilities) {
+        std::discrete_distribution<> distribution(probabilities.begin(), probabilities.end());
+        return distribution(rng_engine);
+    }
+
     RNG split() {
         // Create a deterministic new seed based on the current state
         unsigned int current_seed = rng_engine();

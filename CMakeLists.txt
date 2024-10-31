@@ -51,6 +51,13 @@ cmake_minimum_required(VERSION 3.12)
         endif()
     endif()
 
+
+    # Check if the build type is Debug
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # Set compiler flags for Debug mode
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
+    endif()
+
     # set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
 
 # find math library and link to all targets as default
@@ -74,6 +81,10 @@ cmake_minimum_required(VERSION 3.12)
     #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
     # )
     find_package(OpenMP REQUIRED)
+
+    # Find MPI package
+    find_package(MPI REQUIRED)
+    include_directories(${MPI_INCLUDE_PATH})
 
     # find_library(CLERI_LIBRARY NAMES cleri REQUIRED)
     # find_library(PCRE2_LIBRARY NAMES pcre2-8 REQUIRED)

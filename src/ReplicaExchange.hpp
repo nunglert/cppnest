@@ -1,331 +1,158 @@
-#include <iostream>
+#ifndef REPLICAEXCHANGE_HPP
+#define REPLICAEXCHANGE_HPP
+
 #include <vector>
-#include <cmath>
-#include <random>
-#include <algorithm>
+#include <utility>
 #include <memory>
-#include <fstream>
-#include <thread>
-#include <mutex>
-#include <atomic>
-#include <condition_variable>
-#include <numeric>
-#include <Eigen/Dense>
-#include <Eigen/Core>
-#include <functional>
-#include <optional>
-#include <iomanip>
-#include <string>
-#include <chrono>
+#include <random>
+#include "StructureUtils.hpp"
+#include "RNG.hpp"
 
-#include "NestedSampling.hpp"
 
-using namespace std;
-using namespace Eigen;
-
-typedef vector<int> SwapPair;
-
-vector<vector<SwapPair>> get_swap_phase_replica_indices(int num_replicas) {
-    vector<SwapPair> phase1, phase2;
-
-    for (int i = 0; i < num_replicas - 1; i += 2) {
-        phase1.push_back({i, i + 1});
-    }
-
-    for (int i = 1; i < num_replicas - 1; i += 2) {
-        phase2.push_back({i, i + 1});
-    }
-
-    return {phase1, phase2};
-}
-
-bool swap_single_pair(
-    NestedSampling& run0, 
-    NestedSampling& run1, 
-    int replica_run0, 
-    int replica_run1
-) {
-    auto& w0 = run0.get_walkers()[replica_run0];
-    auto& w1 = run1.get_walkers()[replica_run1];
-
-    double delta_p = run1.get_pressure() - run0.get_pressure();
-    double e0_new = w0.energy + delta_p * w0.latt_param;
-    double e1_new = w1.energy - delta_p * w1.latt_param;
-
-    bool acc = e1_new < run0.get_emax() && e0_new < run1.get_emax();
-    if (acc) {
-        w0.energy = e0_new;
-        w1.energy = e1_new;
-        swap(run0.get_walkers()[replica_run0], run1.get_walkers()[replica_run1]);
-        run0.get_walker_energies()[replica_run0] = e1_new;
-        run1.get_walker_energies()[replica_run1] = e0_new;
-    }
-
-    return acc;
-}
-
-void log(const std::string& message) {
-    auto now = std::chrono::system_clock::now();
-    auto in_time_t = std::chrono::system_clock::to_time_t(now);
-    std::cout << std::put_time(std::localtime(&in_time_t), "%Y-%m-%d %X") << " - " << message << std::endl;
-}
-
-void _run_simulation(
-    NestedSampling& simulation, 
-    int num_iterations, 
-    std::mutex& mtx, 
-    std::condition_variable& cv, 
-    std::condition_variable& cv_main, 
-    std::atomic<int>& completed_iterations, 
-    std::atomic<int>& completed_main_iterations, 
-    int total_simulations
-) {
-    simulation.initialize_walkers();
-    for (int i = 0; i < num_iterations; ++i) {
-        // cv.notify_all();
-        log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration");
-        simulation.ns_iteration();
-        log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration");
-
-        {
-            std::unique_lock<std::mutex> lock(mtx);
-            completed_iterations++;
-            log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
-            // cv.notify_all();
-            if (completed_iterations % total_simulations == 0) {
-                cv.notify_all(); // Notify all threads only when all simulations have completed the iteration
-            } else {
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " waiting for all simulations to complete.");
-                cv.wait(
-                    lock, [&]() { return completed_iterations % total_simulations == 0 || completed_main_iterations == i + 1; }
-                );
-            }
-
-            // Notify main thread to proceed to the next iteration
-            if (completed_main_iterations == i) {
-                log("Main thread proceeding to next iteration " + std::to_string(completed_main_iterations));
-                completed_main_iterations++;
-                cv_main.notify_all();
-            }
-        }
+void resetZeros(std::vector<std::vector<int>>& vec) {
+    for (auto& row : vec) {
+        std::fill(row.begin(), row.end(), 0);
     }
 }
 
-
-class ParallelNestedSampling {
+class ReplicaExchange {
 public:
-    ParallelNestedSampling(
-        vector<double> pressure,
-        optional<int> n_iterations = 1000,
-        optional<int> handle_stepsize_every = 100,
-        optional<int> monitor_acceptance_every = 100,
-        int n_walkers = 50,
-        int n_walklength = 100,
-        double latt_max = 20,
-        double latt_min = 0.1,
-        double cutoff = 10,
-        int sc_dim = 10,
-        double stepsize_atom = 1,
-        double stepsize_vol = 1,
-        double vol_prob = 0.3,
-        int save_walkers_every = 50,
-        double energy_convergence = 1.e-6
-        // string outfile_name = "ns.energies"
-    ) : 
-        num_simulations(pressure.size()),
-        completed_iterations(0), 
-        completed_main_iterations(0)
-    {
-        if (n_iterations.has_value()) {
-            num_iterations = n_iterations.value();
-        } else {
-            num_iterations = 100000;
-        }
+    ReplicaExchange(
+        int num_replicas, 
+        int n_subset, 
+        int num_cycles, 
+        std::shared_ptr<RNG> rng, 
+        const std::vector<double>& pressures
+    )
+        : num_replicas_(num_replicas),
+          n_subset_(n_subset),
+          num_cycles_(num_cycles),
+          rng_(rng),
+          pressures_(pressures),
+          swap_phases_(getSwapPhaseReplicaIndices(num_replicas)),
+          swap_attempts_(num_replicas, std::vector<int>(num_replicas, 0)),
+          swap_acceptances_(num_replicas, std::vector<int>(num_replicas, 0))
+    {}
 
-        // setup simulations
-        for (int i = 0; i < num_simulations; ++i) {
-            std::ostringstream oss;
-            oss << "run_" << i << ".energies";
-            std::string filename = oss.str();
-            simulations.emplace_back(
-                n_iterations,
-                handle_stepsize_every,
-                monitor_acceptance_every,
-                pressure[i],
-                n_walkers,
-                n_walklength,
-                latt_max,
-                latt_min,
-                cutoff,
-                sc_dim,
-                stepsize_atom,
-                stepsize_vol,
-                vol_prob,
-                save_walkers_every,
-                energy_convergence,
-                filename
+    void doPressureSwapStep(std::vector<std::vector<WalkerConfig>>& replicas, const std::vector<double>& Emax) {
+        resetCounters();  // Reset counters at the beginning of each step
+        for (int cycle = 0; cycle < num_cycles_; ++cycle) {
+            performSwapPhase(replicas, swap_phases_.first, Emax);
+            performSwapPhase(replicas, swap_phases_.second, Emax);
+        }
+    }
+
+    // Getters for attempts and acceptances
+    int getSwapAttempts(int replica1, int replica2) const { return swap_attempts_[replica1][replica2]; }
+
+    int getSwapAcceptances(int replica1, int replica2) const { return swap_acceptances_[replica1][replica2]; }
+
+public:
+    int num_replicas_;
+    int n_subset_;
+    int num_cycles_;
+    std::shared_ptr<RNG> rng_;
+    std::vector<double> pressures_;
+    std::pair<std::vector<std::pair<int, int>>, std::vector<std::pair<int, int>>> swap_phases_;
+    std::vector<std::vector<int>> swap_attempts_;      // Track number of swap attempts
+    std::vector<std::vector<int>> swap_acceptances_;   // Track number of successful swaps
+
+    // Resets counters for attempts and acceptances to zero
+    void resetCounters() {
+        resetZeros(swap_attempts_);
+        resetZeros(swap_acceptances_);
+    }
+
+    static std::pair<std::vector<std::pair<int, int>>, std::vector<std::pair<int, int>>> getSwapPhaseReplicaIndices(int num_replicas) {
+        std::vector<std::pair<int, int>> phase1, phase2;
+        for (int i = 0; i < num_replicas - 1; i += 2) phase1.emplace_back(i, i + 1);
+        for (int i = 1; i < num_replicas - 1; i += 2) phase2.emplace_back(i, i + 1);
+        return {phase1, phase2};
+    }
+
+    void performSwapPhase(std::vector<std::vector<WalkerConfig>>& replicas, const std::vector<std::pair<int, int>>& phase_swaps, const std::vector<double>& Emax) {
+        for (const auto& swap : phase_swaps) {
+            int idx1 = swap.first;
+            int idx2 = swap.second;
+
+            int walker_idx1 = rng_->random_int(0, n_subset_ - 1);
+            int walker_idx2 = rng_->random_int(0, n_subset_ - 1);
+
+            // Record an attempt between idx1 and idx2
+            swap_attempts_[idx1][idx2] += 1;
+
+            auto [accepted, swapped1, swapped2] = performPressureSwap(
+                replicas[idx1][walker_idx1], replicas[idx2][walker_idx2],
+                pressures_[idx1], pressures_[idx2], Emax[idx1], Emax[idx2]
             );
+
+            if (accepted) {
+                replicas[idx1][walker_idx1] = swapped1;
+                replicas[idx2][walker_idx2] = swapped2;
+                
+                // Record an acceptance if the swap was successful
+                swap_acceptances_[idx1][idx2] += 1;
+            }
         }
     }
 
-protected:
-    vector<NestedSampling> simulations;
-    int num_simulations;
-    int num_iterations;
-    std::mutex mtx, mtx_sync;
-    std::condition_variable cv, cv_main, cv_sync;
-    std::atomic<int> completed_iterations;
-    std::atomic<int> completed_main_iterations;
-    std::vector<std::thread> threads;
-    bool info_exchanged = false;
-    int i_iter = 0;
-
-public:
-
-    NestedSampling& get_simulation(int index) {
-        return simulations.at(index);
-    }
-
-    virtual void func() {
-
-    }
-
-    void run_simulation(
-        NestedSampling& simulation
+    std::tuple<bool, WalkerConfig, WalkerConfig> performPressureSwap(
+        const WalkerConfig& walker1,
+        const WalkerConfig& walker2,
+        double pressure1,
+        double pressure2,
+        double Emax1,
+        double Emax2
     ) {
-        simulation.initialize_walkers();
-        for (int i = 0; i < num_iterations; ++i) {
-            {
-                std::unique_lock<std::mutex> lock(mtx);
-                cv.wait(
-                    lock, [&]() { return i == i_iter; }
-                );
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " before iteration " + to_string(i));
-            }
-            
-            simulation.ns_iteration();
+        double pv1 = pressure1 * walker1.volume;
+        double pv2 = pressure2 * walker2.volume;
+        double epot1 = walker1.energy - pv1;
+        double epot2 = walker2.energy - pv2;
 
-            {
-                std::unique_lock<std::mutex> lock(mtx);
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " finished iteration " + to_string(i));
-                completed_iterations++;
-                log("Simulation " + std::to_string(simulation.get_pressure()) + " incremented completed_iterations: " + std::to_string(completed_iterations));
-                cv_main.notify_all();
-                cv.wait(
-                    lock, [&]() { return completed_main_iterations == i + 1; }
-                );
+        double new_pv1 = pressure1 * walker2.volume;
+        double new_pv2 = pressure2 * walker1.volume;
+        double new_energy1 = epot2 + new_pv1;
+        double new_energy2 = epot1 + new_pv2;
 
-            }
-        }
+        bool accepted = new_energy1 < Emax1 && new_energy2 < Emax2;
+
+        WalkerConfig swapped1 = walker2;
+        WalkerConfig swapped2 = walker1;
+        swapped1.energy = new_energy1;
+        swapped2.energy = new_energy2;
+
+        return {
+            accepted, 
+            accepted ? swapped1 : walker1, 
+            accepted ? swapped2 : walker2
+        };
     }
 
-    void run() {
-        // setup threads
-        for (int i = 0; i < num_simulations; ++i) {
-            threads.emplace_back(
-                &ParallelNestedSampling::run_simulation, 
-                this,
-                std::ref(simulations[i])
-            );
+    void printAcceptanceRates() const {
+        std::cout << "Replica Exchange Acceptance Rates (in %):\n";
+        std::cout << "   "; // initial spacing for column headers
+        for (size_t j = 0; j < swap_attempts_.size(); ++j) {
+            std::cout << std::setw(8) << j;
         }
+        std::cout << "\n";
 
-        for (int i = 0; i < num_iterations; ++i) {
-            completed_iterations = 0;
-            std::cout << "... Starting iteration " << i << std::endl;
-
-            cv.notify_all();
-            {
-                std::unique_lock<std::mutex> lock(mtx);
-                // Wait until all threads have completed their iteration
-                log("Main thread waiting for iterations to finish");
-                cv_main.wait(
-                    lock, [&]() { return completed_iterations == num_simulations; }
-                );
-                log("Main thread got all iterations finished");
-                completed_main_iterations++;
-
-                func();
-                cv.notify_all(); // unlock threads to proceed with next iter
-            }
-
-            // // Notify all threads to proceed to the next iteration
-            i_iter += 1;
-        }
-        cv.notify_all();
-
-        for (auto& t : threads) {
-            t.join();
-        }
-    }
-};
-
-
-class ReplicaExchangeNestedSampling : public ParallelNestedSampling {
-public:
-    template <typename... Args>
-    ReplicaExchangeNestedSampling(
-        int n_configs, 
-        int swap_every, 
-        string outfile_name = "exchange_matrix.data",
-        Args&&... args
-    ) : 
-    ParallelNestedSampling(std::forward<Args>(args)...),
-    exchange_matrix(num_iterations, num_simulations - 1),
-    gen(rd()),
-    randint(0, simulations[0].get_n_walkers() - 1),
-    swap_inds(n_configs * (num_simulations - 1) * 2),
-    outfile(outfile_name)
-    {
-        this->n_configs = n_configs;
-        this->swap_every = swap_every;
-        phases = get_swap_phase_replica_indices(num_simulations);
-    }
-
-private:
-    int n_configs;
-    int swap_every;
-    vector<vector<SwapPair>> phases;
-    MatrixXd exchange_matrix;
-    random_device rd;
-    mt19937 gen;
-    uniform_int_distribution<> randint;
-    vector<int> swap_inds;
-    ofstream outfile;
-
-public:
-
-    void func() override {
-        auto i_iter = simulations[0].get_i_iter();
-        if (i_iter % swap_every == 0) {
-            generate(
-                swap_inds.begin(), 
-                swap_inds.end(), 
-                [&]() { return randint(gen); }
-            );
-
-            int pair_index = 0;
-            int phase_index = 0;
-            for (auto phase : phases) {
-                for (auto swap_pair : phase) {
-                    int total_acc = 0;
-                    for (int i = 0; i < n_configs; ++i) {
-                        // cout << "asdasd" << endl;
-                        auto acc = swap_single_pair(
-                            simulations[swap_pair[0]],
-                            simulations[swap_pair[1]],
-                            swap_inds[pair_index],
-                            swap_inds[pair_index + 1]
-                        );
-                        total_acc += acc;
-                        // exchange_matrix(i_iter, phase_index) += acc;
-                        pair_index += 2;
-                    }
-                    outfile << total_acc << " ";
-                // outfile << exchange_matrix(i_iter);
-                phase_index += 1;
+        for (size_t i = 0; i < swap_attempts_.size(); ++i) {
+            std::cout << std::setw(2) << i << ": "; // row header for replica
+            for (size_t j = 0; j < swap_attempts_[i].size(); ++j) {
+                if (i == j || swap_attempts_[i][j] == 0) {
+                    // Skip self-comparisons and empty swap slots
+                    std::cout << std::setw(8) << "-";
+                } else {
+                    int attempts = swap_attempts_[i][j];
+                    int accepts = swap_acceptances_[i][j];
+                    double rate = (attempts > 0) ? (static_cast<double>(accepts) / attempts) * 100.0 : 0.0;
+                    std::cout << std::setw(8) << std::fixed << std::setprecision(2) << rate;
                 }
             }
-            outfile << endl;
+            std::cout << "\n";
         }
+        std::cout << std::endl;
     }
 };
+
+#endif // REPLICAEXCHANGE_HPP

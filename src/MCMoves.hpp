@@ -237,7 +237,9 @@ public:
     MC_cell_flat_V_prior(MC_cell_flat_V_prior),
     min_volume_per_atom(min_volume_per_atom),
     max_volume_per_atom(max_volume_per_atom),
-    model(model) {}
+    model(model) {
+
+    }
 
     // Helper function to propose a volume step
     std::tuple<double, Eigen::Matrix3d> propose_volume_step(
@@ -267,6 +269,7 @@ public:
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
         auto old_positions = walker.positions;
+        auto old_volume = walker.volume;
 
         walker.cell = transform * walker.cell;
 
@@ -289,6 +292,7 @@ public:
             walker.positions = old_positions;
             walker.cell = old_cell;
             walker.energy = old_energy;
+            walker.volume = old_volume;
             update_statistics(0, 1);
             return 0;
         } else {
@@ -359,6 +363,7 @@ public:
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
         auto old_positions = walker.positions;
+        auto old_volume = walker.volume;
 
         // Apply the stretch transformation
         walker.cell = transform * walker.cell;
@@ -379,6 +384,7 @@ public:
             walker.positions = old_positions;
             walker.cell = old_cell;
             walker.energy = old_energy;
+            walker.volume = old_volume;
             update_statistics(0, 1);
             return 0;
         } else {
@@ -461,6 +467,7 @@ public:
         double old_energy = walker.energy;
         auto old_cell = walker.cell;
         auto old_positions = walker.positions;
+        auto old_volume = walker.volume;
 
         walker.cell = transform * walker.cell;
 
@@ -480,6 +487,7 @@ public:
             walker.positions = old_positions;
             walker.cell = old_cell;
             walker.energy = old_energy;
+            walker.volume = old_volume;
             update_statistics(0, 1);
             return 0;
         } else {

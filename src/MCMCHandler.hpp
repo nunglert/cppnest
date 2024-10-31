@@ -14,22 +14,29 @@
 
 class StepsizeHandler {
 public:
-    shared_ptr<Logger> out;
-    RNG& rng_engine;
+    // shared_ptr<Logger> out;
+    shared_ptr<RNG> rng_engine;
     int max_iterations_ = 50;
     double min_threshold = 1.e-12;
     double adjust_step_factor_;
     int n_samples_per_move_type_ = 10;
     
+    StepsizeHandler()
+        : rng_engine(nullptr),  // Initialize with a null shared_ptr
+          max_iterations_(50),
+          min_threshold(1.e-12),
+          adjust_step_factor_(1.0),
+          n_samples_per_move_type_(10) {}
+
     // Constructor with adjustment factor
     StepsizeHandler(
-        shared_ptr<Logger> out,
-        RNG& rng_engine,
+        // shared_ptr<Logger> out,
+        shared_ptr<RNG> rng_engine,
         double adjust_step_factor,
         int n_samples_per_move_type
     )
     : 
-    out(out),
+    // out(out),
     rng_engine(rng_engine),
     adjust_step_factor_(adjust_step_factor),
     n_samples_per_move_type_(n_samples_per_move_type)
@@ -39,7 +46,8 @@ public:
 
     // Move constructor
     StepsizeHandler(StepsizeHandler&& other) noexcept
-        : out(other.out),
+        : 
+        //   out(other.out),
           rng_engine(other.rng_engine),
           max_iterations_(other.max_iterations_),
           min_threshold(other.min_threshold),
@@ -51,7 +59,7 @@ public:
     // Move assignment operator
     StepsizeHandler& operator=(StepsizeHandler&& other) noexcept {
         if (this != &other) {
-            out = std::move(other.out);
+            // out = std::move(other.out);
             rng_engine = other.rng_engine;
             max_iterations_ = other.max_iterations_;
             min_threshold = other.min_threshold;
@@ -95,24 +103,26 @@ public:
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
-        *out << "Adjusted " << move->name 
-             << " to " << move->step_size 
-             << " (rate: " << acc_rate << ")"
-             << newline;
+        // *out << "Adjusted " << move->name 
+        //      << " to " << move->step_size 
+        //      << " (rate: " << acc_rate << ")"
+        //      << newline;
         return false;
     }
 
     // Full auto-adjust function
     void full_auto_adjust(
         shared_ptr<StepDriverBase> step_driver,
-        vector<WalkerConfig>& walkers,
+        const vector<WalkerConfig>& walkers,
         double Emax_of_step
     ) {
         int iteration = 0;
 
         while (true) {
-            if (iteration > max_iterations_) {
-                throw runtime_error("full_auto_adjust exceeded max_iterations!");
+            if (iteration >= max_iterations_) {
+                throw runtime_error(
+                    "full_auto_adjust exceeded max_iterations for " + step_driver->name
+                );
             }
             if (step_driver->step_size >= step_driver->step_size_max) break;
             double total_accepted = 0;
@@ -120,7 +130,7 @@ public:
 
             // Test on a subset of walker configurations
             for (int i = 0; i < n_samples_per_move_type_; ++i) {
-                int walker_index = rng_engine.random_int(0, walkers.size() - 1);
+                int walker_index = rng_engine->random_int(0, walkers.size() - 1);
                 WalkerConfig temp_walker = walkers[walker_index];
 
                 // Perform the move and collect acceptance statistics
@@ -220,7 +230,7 @@ public:
     WalkerConfig perform_random_walk(WalkerConfig& walker, double Emax) {
         auto local_walker = walker;
         for (int step = 0; step < walklength; ++step) {
-            int selected_driver = select_step();
+            int selected_driver = rng_engine->sampleIndex(probabilities);
             auto& driver = step_drivers[selected_driver];
             step_sequence.push_back(driver->name);
 
@@ -278,22 +288,60 @@ public:
         return step_names;
     }
 
-private:
+};
 
-    // Helper function to select a step driver based on the calculated probabilities
-    int select_step() {
-        double rand_num = rng_engine->random_float();
-        double cumulative_prob = 0.0;
+class RandomWalkHandler {
 
-        for (size_t i = 0; i < probabilities.size(); ++i) {
-            cumulative_prob += probabilities[i];
-            if (rand_num <= cumulative_prob) {
-                return i;
-            }
-        }
+public:
+    unique_ptr<MCMCHandler> mcmc_handler;
+    unique_ptr<StepsizeHandler> ss_handler;
 
-        return probabilities.size() - 1;
+    RandomWalkHandler(
+        unique_ptr<MCMCHandler> mcmc_handler,
+        unique_ptr<StepsizeHandler> ss_handler
+    ) 
+    :
+    mcmc_handler(std::move(mcmc_handler)),
+    ss_handler(std::move(ss_handler))
+    {
     }
+
+    // Move constructor
+    RandomWalkHandler(RandomWalkHandler&& other) noexcept
+        : 
+        mcmc_handler(std::move(other.mcmc_handler)),
+        ss_handler(std::move(other.ss_handler))
+    {
+        // cout << "RNG Move constructor called" << endl;
+        // Transfer any additional state if needed
+    }
+
+    // Move assignment operator
+    RandomWalkHandler& operator=(RandomWalkHandler&& other) noexcept {
+        if (this != &other) {
+            // out = std::move(other.out);
+            mcmc_handler = std::move(other.mcmc_handler);
+            ss_handler = std::move(other.ss_handler);
+        }
+        // other.mcmc_handler = nullptr;
+        // other.ss_handler = nullptr;
+        return *this;
+    }
+    
+
+    void full_auto_adjust(
+        const vector<WalkerConfig>& walkers,
+        double Emax_of_step
+    ) {
+        for (auto& move : mcmc_handler->get_moves()) {
+            ss_handler->full_auto_adjust(move, walkers, Emax_of_step);
+        }
+    }
+
+    // WalkerConfig perform_random_walk(WalkerConfig& walker, double Emax)  {
+    //     return mcmc_handler->perform_random_walk(walker, Emax);
+    // }
+
 };
 
 #endif // MCMCHandler_HPP

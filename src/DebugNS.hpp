@@ -231,6 +231,11 @@ public:
         return *this;
     }
 
+    void flush() {
+        file_extended_.flush();
+        file_.flush();
+    }
+
     void print_iteration(Logger &log, int i_ns_step) {
         log << create_centered_x(to_string(i_ns_step), width * (n_walkers + 1), '-') << newline;
         iteration += 1;
@@ -252,6 +257,7 @@ public:
         std::iota(range.begin(), range.end(), 0);
         print_quantity(file_, range, "ind");
         print_quantity(file_extended_, range, "ind");
+        flush();
     }
 
     void print_walker_quantities(std::vector<WalkerConfig> &walkers) {
@@ -283,6 +289,7 @@ public:
         print_quantity(file_extended_, energy_hashes, "E");
         print_quantity(file_extended_, positions_hashes, "pos");
         print_quantity(file_extended_, cell_hashes, "cell");
+        flush();
     }
 
     void print_random_walks_short(std::vector<int> walk_indices) {
@@ -292,12 +299,17 @@ public:
             if (
                 std::find(walk_indices.begin(), walk_indices.end(), i) != walk_indices.end()
             ) {
-                walks.push_back(create_centered_x("X", width));
+                if (i == walk_indices.back()) {
+                    walks.push_back(create_centered_x("O", width));
+                } else {
+                    walks.push_back(create_centered_x("X", width));
+                }
             } else {
                 walks.push_back("");
             }
         }
         print_quantity(file_, walks, "walk");
+        flush();
     }
 
     void print_walk_indices(
@@ -310,6 +322,7 @@ public:
             log << el << " ";
         }
         log << newline;
+        flush();
     }
 
     void print_random_walks_extended(
@@ -338,6 +351,7 @@ public:
             }
             print_quantity(file_extended_, walks, "walk");
         }
+        flush();
     }
 
     void print_random_walks(
@@ -373,6 +387,7 @@ public:
             print_quantity(file_extended_, walks, label + step_name);
             print_quantity(file_, walks, label + step_name);
         }
+        flush();
     }
 
 

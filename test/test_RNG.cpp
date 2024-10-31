@@ -148,6 +148,53 @@ void test_random_normal_vector3d() {
     std::cout << "Test passed: normal vector components within expected range." << std::endl;
 }
 
+
+// Test function for sampleIndex
+void test_sampleIndex() {
+    RNG rng;  // Create an RNG object
+
+    // Define probabilities for each index
+    std::vector<double> probabilities = {0.1, 0.3, 0.2, 0.4};
+
+    // Number of samples to draw
+    const int num_samples = 100000;  
+
+    // Initialize a counter for each index
+    std::vector<int> counts(probabilities.size(), 0);
+
+    // Sample many times and record which index is chosen
+    for (int i = 0; i < num_samples; ++i) {
+        int index = rng.sampleIndex(probabilities);
+        assert(index >= 0 && index < static_cast<int>(probabilities.size()));  // Ensure index is valid
+        counts[index]++;
+    }
+
+    // Calculate the observed frequencies
+    std::vector<double> observed_frequencies(probabilities.size());
+    for (size_t i = 0; i < counts.size(); ++i) {
+        observed_frequencies[i] = static_cast<double>(counts[i]) / num_samples;
+    }
+
+    // Check if the observed frequencies are reasonably close to the given probabilities
+    std::cout << "Expected probabilities: ";
+    for (double prob : probabilities) {
+        std::cout << prob << " ";
+    }
+    std::cout << "\nObserved frequencies: ";
+    for (double freq : observed_frequencies) {
+        std::cout << freq << " ";
+    }
+    std::cout << std::endl;
+
+    // Allow for a small error margin (e.g., 1% deviation)
+    [[maybe_unused]] const double error_margin = 0.01;
+    for (size_t i = 0; i < probabilities.size(); ++i) {
+        assert(std::abs(observed_frequencies[i] - probabilities[i]) < error_margin);
+    }
+
+    std::cout << "Test passed: The observed frequencies are close to the expected probabilities." << std::endl;
+}
+
 // Test function to verify the split functionality of the RNG
 void test_rng_split() {
     // Initialize the main RNG with a fixed seed
@@ -204,6 +251,8 @@ int main() {
     test_random_normal();
 
     test_random_normal_vector3d();
+
+    test_sampleIndex();
 
     test_rng_split();
 

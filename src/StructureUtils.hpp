@@ -82,6 +82,11 @@ public:
             // cout << "walker constructor called" << endl;
         }
 
+    WalkerConfig(const MatrixXd& pos, const Matrix3d& cell, double energy, double volume)
+        : positions(pos), cell(cell), energy(energy), volume(volume) {
+            // cout << "walker constructor called" << endl;
+        }
+
     // Copy constructor
     WalkerConfig(const WalkerConfig& other)
         : positions(other.positions), cell(other.cell), energy(other.energy), volume(other.volume) {
