@@ -1,2 +1,17 @@
-#!/usr/bin/bash
-valgrind --tool=callgrind --cache-sim=no --branch-sim=no --instr-atstart=no  --dump-every-bb=100000  /home/nunglert/code/toyns/build/src/run_jagla_replicas --debug --n_atoms 8 --n_walkers 10 --n_iterations 10 --pressures 0.1,0.2 --sweep_ncalls 1 --volume_ncalls 1  --stretch_ncalls 1  --shear_ncalls 1 --n_parallel 4 --walklength 1000
+#!/bin/bash
+#SBATCH --job-name=mpi_openmp_job     # Job name
+#SBATCH --nodes=1                     # Number of nodes
+#SBATCH --ntasks=4                    # Number of MPI tasks (processes)
+#SBATCH --cpus-per-task=4             # Number of OpenMP threads per MPI task
+#SBATCH --time=01:00:00               # Time limit (HH:MM:SS)
+#SBATCH --partition=compute           # Partition name (change as needed)
+#SBATCH --output=output_%j.log        # Output file
+
+# Load necessary modules (adjust based on your environment)
+module load openmpi3
+
+# Set the number of OpenMP threads
+export OMP_NUM_THREADS=4
+
+# Run the program using mpirun or srun
+srun --mpi=pmi2 ./parallel_simulation

@@ -31,8 +31,18 @@ cmake_minimum_required(VERSION 3.12)
     target_include_directories(ReplicaNestedSampler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     target_link_libraries(ReplicaNestedSampler INTERFACE Threads::Threads)
 
+    # add_library(ReplicaNestedSamplerMPI SHARED ReplicaNestedSamplerMPI.hpp)  # Use STATIC or SHARED
+    # target_include_directories(ReplicaNestedSamplerMPI PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    # target_link_libraries(ReplicaNestedSamplerMPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+
+    add_executable(run_jagla_replicas_MPI run_jagla_replicas_MPI.cpp)
+    target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+
     add_library(MCMCHandler INTERFACE)
     target_include_directories(MCMCHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    add_library(argparse_setup INTERFACE)
+    target_include_directories(argparse_setup INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
     add_library(MCMoves INTERFACE)
     target_include_directories(MCMoves INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  

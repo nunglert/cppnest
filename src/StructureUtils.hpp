@@ -147,6 +147,67 @@ public:
         return !(*this == other);
     }
 
+     // Serialize the data into a std::vector<double>
+    std::vector<double> serialize() const {
+        std::vector<double> data;
+        // Serialize positions
+        for (int i = 0; i < positions.rows(); ++i) {
+            for (int j = 0; j < positions.cols(); ++j) {
+                data.push_back(positions(i, j));
+            }
+        }
+        // Serialize cell
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                data.push_back(cell(i, j));
+            }
+        }
+        // Serialize energy and volume
+        data.push_back(energy);
+        data.push_back(volume);
+        return data;
+    }
+
+    WalkerConfig(int num_atoms) {
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_real_distribution<double> pos_dis(-10.0, 10.0);
+        std::uniform_real_distribution<double> cell_dis(1.0, 5.0);
+        std::uniform_real_distribution<double> energy_dis(0.0, 100.0);
+        std::uniform_real_distribution<double> volume_dis(1.0, 50.0);
+
+        // Initialize positions with random values
+        positions = Eigen::MatrixXd(num_atoms, 3).unaryExpr([&](double) { return pos_dis(gen); });
+
+        // Explicitly initialize cell matrix with non-default values
+        cell << cell_dis(gen), cell_dis(gen), cell_dis(gen),
+                cell_dis(gen), cell_dis(gen), cell_dis(gen),
+                cell_dis(gen), cell_dis(gen), cell_dis(gen);
+
+        energy = energy_dis(gen);
+        volume = volume_dis(gen);
+    }
+
+    // Deserialize method with explicit initialization
+    void deserialize(const std::vector<double>& data, int num_atoms) {
+        int index = 0;
+        positions = Eigen::MatrixXd(num_atoms, 3);
+        for (int i = 0; i < num_atoms; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                positions(i, j) = data[index++];
+            }
+        }
+        // Explicitly initialize the cell matrix with zeros before assigning values
+        cell = Eigen::Matrix3d::Zero();
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                cell(i, j) = data[index++];
+            }
+        }
+        energy = data[index++];
+        volume = data[index++];
+    }
+
 };
 
 
