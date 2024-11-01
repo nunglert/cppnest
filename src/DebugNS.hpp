@@ -176,23 +176,31 @@ public:
     int n_walkers;
     int width;
     int n_walklength;
-    std::vector<VectorXd> tried_prev;
-    std::vector<VectorXd> acc_prev;
+    // std::vector<VectorXd> tried_prev;
+    // std::vector<VectorXd> acc_prev;
     int iteration = 0;
+    Eigen::MatrixXd ss;
+    Eigen::MatrixXd acc;
+    Eigen::MatrixXd tried;
 
     DebugNS(
         const std::string& filename,
         const std::string& filename_extended,
         int n_walkers,
         int width,
-        int n_walklength
+        int n_walklength,
+        int n_steps,
+        int n_parallel
     )
     : 
     file_(filename), 
     file_extended_(filename_extended), 
     n_walkers(n_walkers), 
     width(width), 
-    n_walklength(n_walklength)
+    n_walklength(n_walklength),
+    ss(n_parallel, n_steps),
+    acc(n_parallel, n_steps),
+    tried(n_parallel, n_steps)
     {
         if (filename == "" && filename_extended == "") {
             throw runtime_error("Can not print both extended and short to stdout!");
@@ -362,13 +370,14 @@ public:
         print_random_walks_extended(walk_indices, step_sequences);
     }
 
+    // walk_property: shape (n_parallel, n_step_types)
     void print_walk_property(
-        std::vector<int> walk_indices, 
-        std::vector<VectorXd> walk_property,
-        std::vector<std::string> step_names,
-        std::string label = ""
+        const std::vector<int>& walk_indices, 
+        const Eigen::MatrixXd& walk_property,
+        const std::vector<std::string>& step_names,
+        const std::string& label = ""
     ) {
-        for (int j = 0; j < walk_property[0].rows(); j++) {
+        for (int j = 0; j < walk_property.cols(); j++) {
             int k = 0;
             std::vector<std::string> walks;
             for (int i = 0; i < n_walkers; i++) {
@@ -376,7 +385,7 @@ public:
                     std::find(walk_indices.begin(), walk_indices.end(), i) != walk_indices.end()
                 ) {
                     walks.push_back(
-                        format_double(walk_property[k][j], width - 2)
+                        format_double(walk_property(k, j), width - 2)
                     );
                     k += 1;
                 } else {

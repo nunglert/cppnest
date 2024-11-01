@@ -40,8 +40,8 @@ std::string getCurrentTimestamp() {
 template<typename T>
 std::string format_arg(const std::string& name, const T& val) {
     std::ostringstream oss;
-    oss << std::left << std::setw(25) << name 
-        << std::left << std::setw(25) << val;
+    oss << std::left << std::setw(30) << name 
+        << std::left << std::setw(30) << val;
     return oss.str();
 }
 
@@ -88,7 +88,7 @@ public:
     int iterations_ = 0;                         // Iteration counter
 
     bool debug;
-    DebugNS debugger;
+    unique_ptr<DebugNS> debugger = nullptr;
 
     int worst_index;
     double e_max_prev = numeric_limits<double>::infinity();
@@ -181,14 +181,7 @@ public:
     monitor_accrates_interval_(monitor_accrates_interval),
     traj_interval_(traj_interval),
     snapshot_interval_(snapshot_interval),
-    debug(debug),
-    debugger(
-        working_dir_ / fs::path(debug_file),
-        working_dir_ / fs::path(debug_file + string("_extended")),
-        n_walkers, 
-        6, 
-        walklength / n_parallel
-    )
+    debug(debug)
     {   
         *out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
         *out << format_arg("working_dir", working_dir) << newline;
@@ -244,10 +237,6 @@ public:
 
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
-        }
-
-        if (debug) {
-
         }
 
         // Initialize each MCMCHandler with distinct parameters
@@ -345,6 +334,18 @@ public:
             mcmc_handlers_.push_back(std::move(mcmc_handler));
             ss_handlers_.push_back(std::move(ss_handler));
 
+        }
+
+        if (debug) {
+            debugger = make_unique<DebugNS>(
+                working_dir_ / fs::path(debug_file),
+                working_dir_ / fs::path(debug_file + string("_extended")),
+                n_walkers, 
+                6, // width
+                walklength / n_parallel,
+                mcmc_handlers_[0].num_steps,
+                n_parallel
+            );
         }
     }
 
@@ -446,8 +447,18 @@ public:
         // Update Emax
         // emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
         if (debug) {
-            debugger.print_walker_indices(iterations_);
-            debugger.print_walker_quantities(walkers_);
+            debugger->print_walker_indices(iterations_);
+            debugger->print_walker_quantities(walkers_);
+
+            // Eigen::MatrixXd ss0(n_parallel, mcmc_handlers_[0].num_steps);
+            // Eigen::MatrixXd acc0(n_parallel, mcmc_handlers_[0].num_steps);
+            // Eigen::MatrixXd tried0(n_parallel, mcmc_handlers_[0].num_steps);
+            // Fill the MatrixXd with step sizes from each handler
+            for (int i = 0; i < n_parallel; ++i) {
+                debugger->ss.row(i) = mcmc_handlers_[i].get_step_sizes();
+                debugger->acc.row(i) = mcmc_handlers_[i].get_acc_steps();
+                debugger->tried.row(i) = mcmc_handlers_[i].get_tried_steps();
+            }
         }
 
 
@@ -520,7 +531,7 @@ public:
         //         local_walker, emax_
         //     );
         // }
-        // #pragma omp parallel for num_threads(n_parallel)
+        #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
             auto walk_idx = walk_indices[i];
             auto local_walker = walkers_[walk_idx];
@@ -535,16 +546,28 @@ public:
                 // step_sequences.push_back(handlers_[i].mcmc_handler->step_sequence);
                 step_sequences.push_back(mcmc_handlers_[i].step_sequence);
             }
-            debugger.print_random_walks(walk_indices, step_sequences);
+            debugger->print_random_walks(walk_indices, step_sequences);
 
-            vector<VectorXd> ss;
-            vector<VectorXd> acc;
-            vector<VectorXd> tried;
-            for (const auto& handler : mcmc_handlers_) {
-                ss.push_back(handler.get_step_sizes());
-                acc.push_back(handler.get_acc_steps());
-                tried.push_back(handler.get_tried_steps());
+            // vector<VectorXd> ss;
+            // vector<VectorXd> acc;
+            // vector<VectorXd> tried;
+            // for (const auto& handler : mcmc_handlers_) {
+            //     ss.push_back(handler.get_step_sizes());
+            //     acc.push_back(handler.get_acc_steps());
+            //     tried.push_back(handler.get_tried_steps());
+            // }
+
+            Eigen::MatrixXd ss(n_parallel, mcmc_handlers_[0].num_steps);
+            Eigen::MatrixXd acc(n_parallel, mcmc_handlers_[0].num_steps);
+            Eigen::MatrixXd tried(n_parallel, mcmc_handlers_[0].num_steps);
+            // Fill the MatrixXd with step sizes from each handler
+            for (int i = 0; i < n_parallel; ++i) {
+                ss.row(i) = mcmc_handlers_[i].get_step_sizes();
+                acc.row(i) = mcmc_handlers_[i].get_acc_steps();
+                tried.row(i) = mcmc_handlers_[i].get_tried_steps();
             }
+            
+
             // for (const auto& handler : handlers_) {
             //     ss.push_back(handler.mcmc_handler->get_step_sizes());
             //     acc.push_back(handler.mcmc_handler->get_acc_steps());
@@ -553,26 +576,27 @@ public:
 
             // auto names = handlers_[0].mcmc_handler->get_step_names();
             auto names = mcmc_handlers_[0].get_step_names();
-            debugger.print_walk_property(
+            debugger->print_walk_property(
                 walk_indices, 
                 ss, 
                 names,
                 "ss "
             );
-            debugger.print_walk_property(
+            
+            debugger->print_walk_property(
                 walk_indices, 
-                acc, 
+                acc - debugger->acc, 
                 names,
                 "acc "
             );
-            debugger.print_walk_property(
+            debugger->print_walk_property(
                 walk_indices, 
-                tried, 
+                tried - debugger->tried, 
                 names,
                 "try "
             );
 
-            debugger.print_walker_quantities(walkers_);
+            debugger->print_walker_quantities(walkers_);
         }
 
         out->flush();
@@ -588,7 +612,7 @@ public:
         // for (int i = 0; i < n_parallel; ++i) {
         //     ss_handlers_[i].full_auto_adjust(walkers_, emax_);
         // }
-        // #pragma omp parallel for num_threads(n_parallel)
+        #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
             for (auto& move : mcmc_handlers_[i].get_moves()) {
                 ss_handlers_[i].full_auto_adjust(move, walkers_, emax_);

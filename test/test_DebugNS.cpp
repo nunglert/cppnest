@@ -40,27 +40,19 @@ std::vector<std::string> generate_random_strings(int N) {
 }
 
 
-std::vector<Eigen::VectorXd> generate_step_sizes(
-    int n_parallel, int n_steps
-) {
-    std::vector<Eigen::VectorXd> step_sizes;
-    step_sizes.reserve(n_parallel);
+Eigen::MatrixXd generate_step_sizes(int n_parallel, int n_steps) {
+    Eigen::MatrixXd step_sizes(n_parallel, n_steps);
 
     // Random number generator setup
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_real_distribution<> dist(0.0, 1.0);
 
-    // Generate n_parallel VectorXds, each of length n_steps
+    // Populate the MatrixXd with random values
     for (int i = 0; i < n_parallel; ++i) {
-        Eigen::VectorXd step_size(n_steps);
-        
-        // Populate each step in the VectorXd with a random value
         for (int j = 0; j < n_steps; ++j) {
-            step_size(j) = dist(gen);
+            step_sizes(i, j) = dist(gen);
         }
-
-        step_sizes.push_back(step_size);
     }
 
     return step_sizes;
@@ -113,11 +105,20 @@ void test_print_walker_indices() {
     int n_walkers = 10;
     int n_parallel = 3;
     int n_walklength = 10;
+    int n_steps = 2;
     int width = 6;
     auto walkers = generate_walkers(n_walkers, 4);
 
     // Create an instance of DebugNS
-    DebugNS debugger(filename, filename_extended, n_walkers, width, n_walklength);
+    DebugNS debugger(
+        filename, 
+        filename_extended, 
+        n_walkers, 
+        width, 
+        n_walklength,
+        n_steps,
+        n_parallel
+    );
 
     // Call the method to print walker indices
     debugger.print_walker_indices(0);
@@ -135,13 +136,13 @@ void test_print_walker_indices() {
 
     debugger.print_random_walks(walk_indices, step_sequences);
 
-    auto step_sizes = generate_step_sizes(n_parallel, 2);
+    auto step_sizes = generate_step_sizes(n_parallel, n_steps);
 
     std::vector<std::string> names;
     names.push_back("vol");
     names.push_back("swe");
 
-    debugger.print_walk_property(walk_indices, step_sizes, names);
+    debugger.print_walk_property(walk_indices, step_sizes, names, "step");
 
 
 }

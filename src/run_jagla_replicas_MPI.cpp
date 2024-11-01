@@ -175,6 +175,7 @@ public:
                 traj_interval,
                 snapshot_interval
             );
+            cout << "Initialized NestedSampler index " << i << endl; 
         }
 
         for (auto& sampler : samplers_) {
@@ -186,6 +187,8 @@ public:
 
     // Function to run all NestedSampler simulations using MPI
     void run_all() {
+
+        cout << "Starting replica-exchange NS run" << endl;
 
         double total_iteration_time = 0.0;
         double total_communication_time = 0.0;
