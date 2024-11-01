@@ -330,7 +330,6 @@ public:
     ),
     model(model),
     cell_min_aspect_ratio(cell_min_aspect_ratio) {
-
     }
 
     // Helper function to propose a stretch step
@@ -424,7 +423,6 @@ public:
     ),
     model(model),
     cell_min_aspect_ratio(cell_min_aspect_ratio) {
-    
     }
 
     // Helper function to propose a shear step

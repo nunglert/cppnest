@@ -28,6 +28,7 @@ public:
     string working_dir; 
     int mpi_rank_, mpi_size_;            // MPI rank and size
     const int n_atoms;
+    const int n_walkers;
     const int walker_data_size;
 
     // Constructor for ReplicaNestedSamplerMPI
@@ -91,6 +92,7 @@ public:
         ),
         working_dir(working_dir),
         n_atoms(n_atoms),
+        n_walkers(n_walkers),
         walker_data_size(3 * n_atoms + 9 + 2)
     {
         // Set up the output directory
@@ -238,20 +240,61 @@ public:
                         flat_global_data.data(), all_data_sizes.data(), displacements.data(),
                         MPI_DOUBLE, 0, MPI_COMM_WORLD);
 
-            // Deserialize the data into global walker pools on the root process
+            // Perform replica exchange on the root process
             std::vector<std::vector<WalkerConfig>> global_walker_pools;
             if (mpi_rank_ == 0) {
+                // Deserialize the data into global walker pools
                 int index = 0;
                 for (int i = 0; i < mpi_size_; ++i) {
                     std::vector<WalkerConfig> pool;
                     for (int j = 0; j < all_data_sizes[i] / walker_data_size; ++j) {
-                        WalkerConfig walker(n_atoms); // num_atoms should be set appropriately
+                        WalkerConfig walker(n_atoms);
                         walker.deserialize(flat_global_data, n_atoms);
                         pool.push_back(walker);
                         index += walker_data_size;
                     }
                     global_walker_pools.push_back(pool);
                 }
+
+                // Perform the replica exchange using the exchange_handler
+                std::vector<double> Emax; // Collect Emax values from samplers for each replica
+                for (auto& sampler : samplers_) {
+                    Emax.push_back(sampler.emax_); // Assumes getEmax() returns the Emax for a sampler
+                }
+                exchange_handler.doPressureSwapStep(global_walker_pools, Emax);
+            }
+
+            // Serialize global walker pools for redistribution
+            if (mpi_rank_ == 0) {
+                flat_global_data.clear();
+                for (const auto& pool : global_walker_pools) {
+                    for (const auto& walker : pool) {
+                        std::vector<double> serialized = walker.serialize();
+                        flat_global_data.insert(flat_global_data.end(), serialized.begin(), serialized.end());
+                    }
+                }
+            }
+
+            // Broadcast the total size of the data to all processes
+            MPI_Bcast(&total_data_size, 1, MPI_INT, 0, MPI_COMM_WORLD);
+
+            // Scatter the modified walker data to all processes
+            std::vector<double> flat_local_data_recv(local_data_size);
+            MPI_Scatterv(flat_global_data.data(), all_data_sizes.data(), displacements.data(),
+                        MPI_DOUBLE, flat_local_data_recv.data(), local_data_size, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+
+            // Deserialize the data back into local walker pools
+            local_walker_pools.clear();
+            int index = 0;
+            for (size_t i = 0; i < samplers_.size(); ++i) {
+                std::vector<WalkerConfig> pool;
+                for (int j = 0; j < n_walkers; ++j) {
+                    WalkerConfig walker(n_atoms);
+                    walker.deserialize(flat_local_data_recv, n_atoms);
+                    pool.push_back(walker);
+                    index += walker_data_size;
+                }
+                samplers_[i].walkers_ = pool; // Assumes set_walkers() updates the walkers in a sampler
             }
 
             // End timing the communication
@@ -288,38 +331,6 @@ private:
         }
     }
 };
-
-
-// // Function to parse a comma-separated string into a vector of doubles
-// std::vector<double> parse_pressures(const std::string& value) {
-//     std::vector<double> pressures;
-//     std::istringstream iss(value);
-//     std::string item;
-//     while (std::getline(iss, item, ',')) {
-//         pressures.push_back(std::stod(item));
-//     }
-//     return pressures;
-// }
-
-// // Function to print parsed arguments
-// void printAllArguments(const argparse::ArgumentParser& program, const std::vector<std::string>& argument_names) {
-//     std::cout << "Parsed Parameters:" << std::endl;
-//     std::cout << "------------------" << std::endl;
-
-//     for (const auto& arg_name : argument_names) {
-//         try {
-//             // Get the argument as a string representation
-//             std::string value = program.present(arg_name)
-//                                 ? program.get<std::string>(arg_name)
-//                                 : "Not provided";
-//             std::cout << std::left << std::setw(25) << arg_name << ": " << value << std::endl;
-//         } catch (const std::exception& e) {
-//             std::cerr << "Error reading argument " << arg_name << ": " << e.what() << std::endl;
-//         }
-//     }
-
-//     std::cout << "------------------" << std::endl;
-// }
 
 
 int main(int argc, char* argv[]) {

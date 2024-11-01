@@ -33,9 +33,62 @@ void test_get_volume() {
     assert(get_volume(ortho_cell) == 2.);
 }
 
+
+void print_test_result(const std::string& test_name, bool condition) {
+    if (condition) {
+        std::cout << test_name << ": PASSED" << std::endl;
+    } else {
+        std::cout << test_name << ": FAILED" << std::endl;
+    }
+}
+
 void test_min_aspect_ratio() {
-    assert(min_aspect_ratio(cubic_cell) == 1.);
-    assert(are_close(min_aspect_ratio(ortho_cell), 0.793701));
+    double vol = get_volume(cubic_cell);
+    assert(min_aspect_ratio(cubic_cell, vol) == 1.);
+    vol = get_volume(ortho_cell);
+    assert(are_close(min_aspect_ratio(ortho_cell, vol), 0.793701));
+
+    Eigen::Matrix3d cube;
+    cube << 1, 0, 0,
+            0, 1, 0,
+            0, 0, 1;
+    vol = get_volume(cube);
+    double aspect_ratio = min_aspect_ratio(cube, vol);
+    cout << aspect_ratio << endl;
+    print_test_result("Test 1: Perfect cube", std::abs(aspect_ratio - 1.0) < 1e-6);
+
+    // Test 2: Stretched along one axis
+    Eigen::Matrix3d stretched;
+    stretched << 2, 0, 0,
+                 0, 1, 0,
+                 0, 0, 1;
+    vol = get_volume(stretched);
+    aspect_ratio = min_aspect_ratio(stretched, vol);
+    cout << aspect_ratio << endl;
+    print_test_result("Test 2: Stretched along one axis", aspect_ratio < 1.0);
+
+    {
+        // Test 2: Stretched along one axis
+        Eigen::Matrix3d stretched;
+        stretched << 4, 0, 0,
+                    0, 1, 0,
+                    0, 0, 1;
+        vol = get_volume(stretched);
+        aspect_ratio = min_aspect_ratio(stretched, vol);
+        cout << aspect_ratio << endl;
+        print_test_result("Test 2: Stretched along one axis", aspect_ratio < 1.0);
+    }
+
+    // Test 3: Highly skewed cell
+    Eigen::Matrix3d skewed;
+    skewed << 1, 0.9, 0.9,
+              0, 1, 0.9,
+              0, 0, 1;
+    vol = get_volume(skewed);
+    aspect_ratio = min_aspect_ratio(skewed, vol);
+    cout << aspect_ratio << endl;
+    print_test_result("Test 3: Highly skewed cell", aspect_ratio < 0.5);
+
 }
 
 void test_get_new_cell_positions() {

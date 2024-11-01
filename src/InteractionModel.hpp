@@ -168,6 +168,9 @@ public:
     }
 
     int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
+    if (n_images > 10) {
+        cout << "WARNING: n_images (epot): " << n_images << endl;
+    }
     double total_energy = 0.0;
 
     // Iterate over all atom pairs and compute interaction energies
@@ -241,6 +244,11 @@ tuple<int, double> move_atom_1(
     }
 
     int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
+    // cout << "n_images (move): " << n_images << endl;
+
+    if (n_images > 10) {
+        cout << "WARNING: n_images (move): " << n_images << endl;
+    }
 
     double dE = 0.0;
     int i = d_i;

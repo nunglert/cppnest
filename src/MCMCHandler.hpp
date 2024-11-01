@@ -229,6 +229,7 @@ public:
     // Function to perform the random walk
     WalkerConfig perform_random_walk(WalkerConfig& walker, double Emax) {
         auto local_walker = walker;
+        step_sequence.clear();
         for (int step = 0; step < walklength; ++step) {
             int selected_driver = rng_engine->sampleIndex(probabilities);
             auto& driver = step_drivers[selected_driver];

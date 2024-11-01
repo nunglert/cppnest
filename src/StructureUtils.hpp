@@ -38,32 +38,48 @@ Eigen::MatrixXd get_new_cell_positions(
     return new_positions;
 }
 
-double min_aspect_ratio(
-    const Eigen::Matrix3d& cell,
-    // double vol,
-    bool is_2d = false
-) {
-    auto vol  = cell.determinant();
-    // Compute cross products
-    Eigen::Vector3d cross1 = cell.row(1).cross(cell.row(2));
-    Eigen::Vector3d cross2 = cell.row(2).cross(cell.row(0));
-    Eigen::Vector3d cross3 = cell.row(0).cross(cell.row(1));
+// double min_aspect_ratio(
+//     const Eigen::Matrix3d& cell,
+//     // double vol,
+//     bool is_2d = false
+// ) {
+//     auto vol  = cell.determinant();
+//     // Compute cross products
+//     Eigen::Vector3d cross1 = cell.row(1).cross(cell.row(2));
+//     Eigen::Vector3d cross2 = cell.row(2).cross(cell.row(0));
+//     Eigen::Vector3d cross3 = cell.row(0).cross(cell.row(1));
 
-    // Normalize the cross products
-    cross1.normalize();
-    cross2.normalize();
-    cross3.normalize();
+//     // Normalize the cross products
+//     cross1.normalize();
+//     cross2.normalize();
+//     cross3.normalize();
 
-    // Calculate side aspects
-    Eigen::Vector3d side_aspects;
-    side_aspects(0) = std::abs(cross1.dot(cell.row(0))) / std::pow(vol, 1.0 / 3.0);
-    side_aspects(1) = std::abs(cross2.dot(cell.row(1))) / std::pow(vol, 1.0 / 3.0);
-    side_aspects(2) = std::abs(cross3.dot(cell.row(2))) / std::pow(vol, 1.0 / 3.0);
+//     // Calculate side aspects
+//     Eigen::Vector3d side_aspects;
+//     side_aspects(0) = std::abs(cross1.dot(cell.row(0))) / std::pow(vol, 1.0 / 3.0);
+//     side_aspects(1) = std::abs(cross2.dot(cell.row(1))) / std::pow(vol, 1.0 / 3.0);
+//     side_aspects(2) = std::abs(cross3.dot(cell.row(2))) / std::pow(vol, 1.0 / 3.0);
 
-    // Return the minimum aspect ratio, conditionally handling the 2D case
-    return is_2d ? side_aspects.head<2>().minCoeff() : side_aspects.minCoeff();
+//     // Return the minimum aspect ratio, conditionally handling the 2D case
+//     return is_2d ? side_aspects.head<2>().minCoeff() : side_aspects.minCoeff();
+// }
+
+double min_aspect_ratio(const Eigen::Matrix3d& cell, double vol) {
+    double min_aspect_ratio = std::numeric_limits<double>::infinity();
+    int nD = 3;  // Handle 2D or 3D case
+
+    for (int i = 0; i < nD; ++i) {
+        Eigen::Vector3d vi = cell.row(i);
+        Eigen::Vector3d vnorm_hat = cell.row((i + 1) % 3).cross(cell.row((i + 2) % 3));
+        vnorm_hat.normalize();  // Normalize the cross product
+
+        double aspect_ratio = std::abs(vnorm_hat.dot(vi));
+        min_aspect_ratio = std::min(min_aspect_ratio, aspect_ratio);
+    }
+
+    min_aspect_ratio /= std::pow(vol, 1.0 / 3.0);  // Divide by the cubic root of the volume
+    return min_aspect_ratio;
 }
-
 
 class WalkerConfig {
 public:
