@@ -240,10 +240,11 @@ class ReplicaNestedSamplerMPI {
 public:
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
-    std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
+    unique_ptr<NestedSampler> sampler_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
-    std::shared_ptr<RNG> rng_; 
-    ReplicaExchange exchange_handler; 
+    std::shared_ptr<RNG> main_rng_; 
+    unique_ptr<ReplicaExchange> exchange_handler; 
+    unique_ptr<MPIHandler> mpi_handler; 
     string working_dir; 
     int mpi_rank_, mpi_size_;            // MPI rank and size
     const int n_atoms;
@@ -307,13 +308,6 @@ public:
         int swap_pool_size
     ) 
         : max_iterations_(max_iterations), 
-        exchange_handler(
-            pressures.size(),
-            n_walkers,
-            num_exchange_cycles,
-            make_shared<RNG>(rng_seed),
-            pressures
-        ),
         working_dir(working_dir),
         n_atoms(n_atoms),
         n_walkers(n_walkers),
@@ -324,6 +318,8 @@ public:
         if (swap_pool_size > n_walkers) {
             throw std::runtime_error("swap_pool can not be larger than n_walkers!");
         }
+
+
         // Set up the output directory
         setup_output_directory();
 
@@ -331,91 +327,119 @@ public:
         MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank_);
         MPI_Comm_size(MPI_COMM_WORLD, &mpi_size_);
 
+        if (static_cast<int>(pressures.size()) != mpi_size_) {
+            std::ostringstream oss;
+            oss << "Supporting only one NestedSampler per mpi process! "
+                << "Requested processes (pressures): " << pressures.size() 
+                << ", available MPI processes: " << mpi_size_;
+            throw runtime_error(oss.str());
+        }
+
         num_samplers_ = pressures.size();
 
         // Divide samplers among MPI processes
-        int samplers_per_process = num_samplers_ / mpi_size_;
-        int remainder = num_samplers_ % mpi_size_;
-        int start_index = mpi_rank_ * samplers_per_process + min(mpi_rank_, remainder);
-        int end_index = start_index + samplers_per_process + (mpi_rank_ < remainder ? 1 : 0);
+        // int samplers_per_process = num_samplers_ / mpi_size_;
+        // int remainder = num_samplers_ % mpi_size_;
+        // int start_index = mpi_rank_ * samplers_per_process + min(mpi_rank_, remainder);
+        // int end_index = start_index + samplers_per_process + (mpi_rank_ < remainder ? 1 : 0);
 
         // Initialize NestedSampler instances for this MPI process
-        for (int i = start_index; i < end_index; ++i) {
-            double pressure = pressures[i];
-            int seed = rng_seed + i; // TODO: properly handle RNG here
+        // for (int i = start_index; i < end_index; ++i) {
+        int i = mpi_rank_;
+        double pressure = pressures[i];
+        int seed = rng_seed + i; // TODO: properly handle RNG here
 
-            // Construct unique filenames for each simulation
-            std::string out_file = "ns." + std::to_string(i) + ".out";
-            std::string traj_file = "ns." + std::to_string(i) + ".traj";
-            std::string walker_file = "ns." + std::to_string(i) + ".walkers";
-            std::string energies_file = "ns." + std::to_string(i) + ".energies";
-            std::string debug_file = "ns." + std::to_string(i) + ".debug";
+        // Construct unique filenames for each simulation
+        std::string out_file = "ns." + std::to_string(i) + ".out";
+        std::string traj_file = "ns." + std::to_string(i) + ".traj";
+        std::string walker_file = "ns." + std::to_string(i) + ".walkers";
+        std::string energies_file = "ns." + std::to_string(i) + ".energies";
+        std::string debug_file = "ns." + std::to_string(i) + ".debug";
 
-            // Initialize each NestedSampler
-            samplers_.emplace_back(
-                debug,
-                output_directory_,
-                out_file,
-                traj_file,
-                walker_file,
-                energies_file,
-                debug_file,
+        main_rng_ = make_shared<RNG>(seed);
 
-                walklength,
-                pressure,
-                step_adjust_factor,
-                n_samples_per_move_type,
-                seed,
-                min_volume_per_atom,
-                max_volume_per_atom,
-                n_walkers,
-                n_atoms,
-                n_parallel,
-                min_distance,
-                cell_min_aspect_ratio,
+        exchange_handler = make_unique<ReplicaExchange>(
+            pressures.size(),
+            n_walkers,
+            num_exchange_cycles,
+            main_rng_,
+            pressures
+        );
 
-                // SweepStepDriver parameters
-                sweep_ncalls,
-                sweep_step_size,
-                sweep_step_size_max,
-                sweep_min_rate,
-                sweep_max_rate,
-                // VolumeStepDriver parameters
-                volume_ncalls,
-                volume_step_size,
-                volume_step_size_max,
-                volume_min_rate,
-                volume_max_rate,
-                volume_flat_V_prior,
-                // StretchStepDriver parameters
-                stretch_ncalls,
-                stretch_step_size,
-                stretch_step_size_max,
-                stretch_min_rate,
-                stretch_max_rate,
-                // ShearStepDriver parameters
-                shear_ncalls,
-                shear_step_size,
-                shear_step_size_max,
-                shear_min_rate,
-                shear_max_rate,
+        mpi_handler = make_unique<MPIHandler>(
+            mpi_rank_,
+            mpi_size_,
+            n_atoms,
+            n_walkers,
+            walker_data_size
+        );
 
-                adjust_stepsize_interval,
-                monitor_accrates_interval,
-                traj_interval,
-                snapshot_interval
-            );
-            cout << "Initialized NestedSampler index " << i << endl; 
-        }
+        // Initialize each NestedSampler
+        sampler_ = make_unique<NestedSampler>(
+            debug,
+            output_directory_,
+            out_file,
+            traj_file,
+            walker_file,
+            energies_file,
+            debug_file,
 
-        for (auto& sampler : samplers_) {
-            sampler.initializeWalkers();
-        }
+            walklength,
+            pressure,
+            step_adjust_factor,
+            n_samples_per_move_type,
+            seed,
+            min_volume_per_atom,
+            max_volume_per_atom,
+            n_walkers,
+            n_atoms,
+            n_parallel,
+            min_distance,
+            cell_min_aspect_ratio,
+
+            // SweepStepDriver parameters
+            sweep_ncalls,
+            sweep_step_size,
+            sweep_step_size_max,
+            sweep_min_rate,
+            sweep_max_rate,
+            // VolumeStepDriver parameters
+            volume_ncalls,
+            volume_step_size,
+            volume_step_size_max,
+            volume_min_rate,
+            volume_max_rate,
+            volume_flat_V_prior,
+            // StretchStepDriver parameters
+            stretch_ncalls,
+            stretch_step_size,
+            stretch_step_size_max,
+            stretch_min_rate,
+            stretch_max_rate,
+            // ShearStepDriver parameters
+            shear_ncalls,
+            shear_step_size,
+            shear_step_size_max,
+            shear_min_rate,
+            shear_max_rate,
+
+            adjust_stepsize_interval,
+            monitor_accrates_interval,
+            traj_interval,
+            snapshot_interval
+        );
+        cout << "Initialized NestedSampler index " << i << endl; 
+        // }
+
+        sampler_->initializeWalkers();
+
+        // for (auto& sampler : samplers_) {
+        //     sampler.initializeWalkers();
+        // }
 
         
     }
 
-    // Function to run all NestedSampler simulations using MPI
     void run_all() {
 
         cout << "Starting replica-exchange NS run" << endl;
@@ -424,144 +448,38 @@ public:
         double total_communication_time = 0.0;
 
         for (int i_ns_step = 0; i_ns_step < max_iterations_; ++i_ns_step) {
-            // Perform the MCMC random walks
 
+            // Perform the MCMC random walks
             auto iteration_start = std::chrono::high_resolution_clock::now();
-            for (auto& sampler : samplers_) {
-                sampler.nsIteration();
-            }
+            
+            sampler_->nsIteration();
+            
             auto iteration_end = std::chrono::high_resolution_clock::now();
             auto iteration_time = std::chrono::duration<double>(iteration_end - iteration_start).count();
             total_iteration_time += iteration_time;
 
-            // Start timing the communication
+            // Collect all walkers in root process
             auto communication_start = std::chrono::high_resolution_clock::now();
 
-            // Collect all WalkerConfig objects from all simulations
-            std::vector<std::vector<WalkerConfig>> local_walker_pools;
-            for (auto& sampler : samplers_) {
-                local_walker_pools.push_back(sampler.get_walkers());
-            }
+            std::vector<WalkerConfig> local_walker_pool;
+            local_walker_pool = sampler_->get_walkers(); 
 
-            // Serialize local walker pools
-            std::vector<double> flat_local_data;
-            for (const auto& pool : local_walker_pools) {
-                for (const auto& walker : pool) {
-                    std::vector<double> serialized = walker.serialize();
-                    flat_local_data.insert(flat_local_data.end(), serialized.begin(), serialized.end());
-                }
-            }
+            std::vector<std::vector<WalkerConfig>> global_walker_pools = mpi_handler->gatherWalkers(local_walker_pool);
 
-            // Gather serialized data sizes from all processes
-            int local_data_size = flat_local_data.size();
-            std::vector<int> all_data_sizes(mpi_size_);
-            MPI_Gather(&local_data_size, 1, MPI_INT, all_data_sizes.data(), 1, MPI_INT, 0, MPI_COMM_WORLD);
-
-            // Compute displacements and total size for gathering
-            std::vector<int> displacements(mpi_size_, 0);
-            int total_data_size = 0;
-            if (mpi_rank_ == 0) {
-                for (int i = 0; i < mpi_size_; ++i) {
-                    displacements[i] = total_data_size;
-                    total_data_size += all_data_sizes[i];
-                }
-            }
-
-            // Gather all serialized walker data into the root process
-            std::vector<double> flat_global_data(total_data_size);
-            MPI_Gatherv(flat_local_data.data(), local_data_size, MPI_DOUBLE,
-                        flat_global_data.data(), all_data_sizes.data(), displacements.data(),
-                        MPI_DOUBLE, 0, MPI_COMM_WORLD);
-
-            // collect current Emax from all other processes
-            std::vector<double> all_Emax;
-            double local_emax = samplers_[0].emax_; 
-            all_Emax.resize(mpi_size_);
-
-            // Use MPI_Allgather to collect all emax_ values from all processes
-            MPI_Allgather(&local_emax, 1, MPI_DOUBLE, all_Emax.data(), 1, MPI_DOUBLE, MPI_COMM_WORLD);
-
+            auto all_Emax = mpi_handler->gatherEmax(sampler_->emax_);
 
             // Perform replica exchange on the root process
-            std::vector<std::vector<WalkerConfig>> global_walker_pools;
             if (mpi_rank_ == 0) {
-                // Deserialize the data into global walker pools
-                int index = 0;
-                for (int i = 0; i < mpi_size_; ++i) {
-                    std::vector<WalkerConfig> pool;
-                    for (int j = 0; j < all_data_sizes[i] / walker_data_size; ++j) {
-                        WalkerConfig walker(n_atoms);
-
-                        std::vector<double> data_segment(
-                            flat_global_data.begin() + index,
-                            flat_global_data.begin() + index + walker_data_size
-                        );
-
-                        walker.deserialize(data_segment, n_atoms);
-                        pool.push_back(walker);
-                        index += walker_data_size;
-                    }
-                    global_walker_pools.push_back(pool);
-                }
-
-                // Now gathered_Emax contains all the emax_ values from all processes
                 if (num_exchange_cycles > 0) {
-                    exchange_handler.doPressureSwapStep(global_walker_pools, all_Emax);
+                    exchange_handler->doPressureSwapStep(global_walker_pools, all_Emax);
                 }
             }
 
+            // Redistribute all walkers
+            mpi_handler->scatterWalkers(global_walker_pools, local_walker_pool);
 
-
-            // Serialize global walker pools for redistribution
-            if (mpi_rank_ == 0) {
-                flat_global_data.clear();
-                for (const auto& pool : global_walker_pools) {
-                    for (const auto& walker : pool) {
-                        std::vector<double> serialized = walker.serialize();
-                        flat_global_data.insert(
-                            flat_global_data.end(), 
-                            serialized.begin(), 
-                            serialized.end()
-                        );
-                    }
-                }
-            }
-
-            // Broadcast the total size of the data to all processes
-            MPI_Bcast(&total_data_size, 1, MPI_INT, 0, MPI_COMM_WORLD);
-
-            // Scatter the modified walker data to all processes
-            std::vector<double> flat_local_data_recv(local_data_size);
-            MPI_Scatterv(flat_global_data.data(), all_data_sizes.data(), displacements.data(),
-                        MPI_DOUBLE, flat_local_data_recv.data(), local_data_size, MPI_DOUBLE, 0, MPI_COMM_WORLD);
-
-            // Deserialize the data back into local walker pools
-            local_walker_pools.clear();
-            int index = 0;
-            for (size_t i = 0; i < samplers_.size(); ++i) {
-                std::vector<WalkerConfig> pool;
-        
-                // Deserialize only the portion of `flat_local_data_recv` relevant to this sampler
-                for (int j = 0; j < n_walkers; ++j) {
-                    WalkerConfig walker(n_atoms);
-                    
-                    // Create a slice of `flat_local_data_recv` from `index` to `index + walker_data_size`
-                    std::vector<double> walker_data_slice(
-                        flat_local_data_recv.begin() + index, 
-                        flat_local_data_recv.begin() + index + walker_data_size
-                    );
-
-                    // Deserialize the walker using the sliced data
-                    walker.deserialize(walker_data_slice, n_atoms);
-                    pool.push_back(walker);
-
-                    // Move the index forward by `walker_data_size`
-                    index += walker_data_size;
-                }
-
-                // Update the samplers with the new pool of walkers
-                samplers_[i].walkers_ = pool;  // Assumes `set_walkers()` updates the walkers in a sampler
-            }
+            // Update the samplers with the new pool of walkers
+            sampler_->walkers_ = local_walker_pool;
 
             // End timing the communication
             auto communication_end = std::chrono::high_resolution_clock::now();
@@ -571,8 +489,8 @@ public:
             if (mpi_rank_ == 0) {
                 std::cout << "iteration time: " << iteration_time << " seconds" << std::endl;
                 std::cout << "communication time: " << communication_time << " seconds" << std::endl;
-                exchange_handler.printAcceptanceRates();
-                exchange_handler.printSwapAttemptStats();
+                exchange_handler->printAcceptanceRates();
+                exchange_handler->printSwapAttemptStats();
             }
 
         }

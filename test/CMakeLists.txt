@@ -106,6 +106,10 @@ cmake_minimum_required(VERSION 3.12)
     add_executable(test_hybrid test_hybrid.cpp)
     add_test(NAME test_hybrid COMMAND test_hybrid)
     target_link_libraries(test_hybrid  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+
+    add_executable(test_MPIHandler test_MPIHandler.cpp)
+    add_test(NAME test_MPIHandler COMMAND test_MPIHandler)
+    target_link_libraries(test_MPIHandler  ${MPI_LIBRARIES})
     
     # add_executable(testB Vector.testB.cpp)
     # target_link_libraries(testB Vector)

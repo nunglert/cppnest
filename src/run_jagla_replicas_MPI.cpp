@@ -165,14 +165,14 @@ int main(int argc, char* argv[]) {
 
         sampler.run_all();
     } catch (const std::exception& e) {
-        std::cerr << "Error running NestedSampler on rank " << mpi_rank << ": " << e.what() << std::endl;
-        std::cerr.flush();
+        // std::cerr << "Error running NestedSampler on rank " << mpi_rank << ": " << e.what() << std::endl;
+        // std::cerr.flush();
 
-        // if (mpi_rank == 0) {
-        //     std::cerr << "Error running NestedSampler: " << e.what() << std::endl;
-        //     std::cerr.flush();
-        // }
-        // MPI_Barrier(MPI_COMM_WORLD); // assert that Error msg can be printed on rank 0
+        if (mpi_rank == 0) {
+            std::cerr << "Error running NestedSampler: " << e.what() << std::endl;
+            std::cerr.flush();
+        }
+        MPI_Barrier(MPI_COMM_WORLD); // assert that Error msg can be printed on rank 0
         MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
