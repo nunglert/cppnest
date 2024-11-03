@@ -148,11 +148,34 @@ void testCountersReset() {
     std::cout << "testCountersReset passed.\n";
 }
 
+
+void test_printSwapAttemptStats() {
+    int num_replicas = 4;
+    std::vector<std::vector<WalkerConfig>> replicas(num_replicas, std::vector<WalkerConfig>(1, WalkerConfig(Eigen::MatrixXd::Random(5, 3), Eigen::Matrix3d::Identity(), 100.0)));
+
+    std::shared_ptr<RNG> rng = std::make_shared<RNG>();
+    ReplicaExchange replicaExchange(num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
+    std::vector<double> Emax = {200.0, 200.0, 200.0, 200.0};
+
+    replicaExchange.doPressureSwapStep(replicas, Emax);
+    [[maybe_unused]] int first_attempts = replicaExchange.getSwapAttempts(0, 1);
+    [[maybe_unused]] int first_acceptances = replicaExchange.getSwapAcceptances(0, 1);
+
+    replicaExchange.doPressureSwapStep(replicas, Emax);
+    assert(replicaExchange.getSwapAttempts(0, 1) == first_attempts);
+    assert(replicaExchange.getSwapAcceptances(0, 1) == first_acceptances);
+
+    replicaExchange.printSwapAttemptStats();
+
+    std::cout << "testCountersReset passed.\n";
+}
+
 int main() {
     // testSwapPhaseReplicaIndices();
     testPerformPressureSwap();
     testSwapCounters();
     testCountersReset();
+    test_printSwapAttemptStats();
     std::cout << "All tests passed.\n";
     return 0;
 }

@@ -98,6 +98,9 @@ public:
         bool append = true
     );
 
+    std::vector<WalkerConfig> loadWalkerConfigs();
+
+
 private:
     std::string filename_;
 };
@@ -118,6 +121,8 @@ void StructureOutput::saveConfiguration(
         std::cerr << "Error opening file for writing: " << file_to_use << std::endl;
         return;
     }
+
+    file << std::setprecision(20) << std::scientific;
 
     file << "Positions\n";
     file << positions.rows() << " " << positions.cols() << "\n";
@@ -228,6 +233,64 @@ void StructureOutput::saveWalkerConfigs(
         saveWalkerConfig(w, filename, first_write);  // Write the first configuration based on the append flag
         first_write = true;  // After the first write, all subsequent writes will append
     }
+}
+
+
+std::vector<WalkerConfig> loadWalkerConfigs(const std::string& filename_) {
+    std::vector<WalkerConfig> walker_configs;
+
+    // Open the file for reading
+    std::ifstream file(filename_);
+    if (!file.is_open()) {
+        throw std::runtime_error("Error opening file for reading: " + filename_);
+    }
+
+    while (!file.eof()) {
+        Eigen::MatrixXd positions;
+        Eigen::Matrix3d cell;
+        double energy;
+
+        std::string header;
+        int rows, cols;
+
+        // Read Positions
+        file >> header;
+        if (header != "Positions") break;  // Exit if we can't read a valid header
+        file >> rows >> cols;
+        positions.resize(rows, cols);
+        for (int i = 0; i < rows; ++i) {
+            for (int j = 0; j < cols; ++j) {
+                file >> positions(i, j);
+            }
+        }
+
+        // Read Cell
+        file >> header;
+        if (header != "Cell") break;  // Exit if we can't read a valid header
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                file >> cell(i, j);
+            }
+        }
+
+        // Read Energy
+        file >> header;
+        if (header != "Energy") break;  // Exit if we can't read a valid header
+        file >> energy;
+
+        // Create a WalkerConfig object and populate it
+        WalkerConfig walker(
+            positions,
+            cell,
+            energy
+        );
+
+        // Add the walker to the vector
+        walker_configs.push_back(walker);
+    }
+
+    file.close();
+    return walker_configs;
 }
 
 #endif // STRUCTURE_OUTPUT_HPP

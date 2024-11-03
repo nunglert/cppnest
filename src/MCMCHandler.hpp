@@ -20,6 +20,7 @@ public:
     double min_threshold = 1.e-12;
     double adjust_step_factor_;
     int n_samples_per_move_type_ = 10;
+    std::vector<std::vector<double>> adjust_statistics;
     
     StepsizeHandler()
         : rng_engine(nullptr),  // Initialize with a null shared_ptr
@@ -79,6 +80,7 @@ public:
         double min_rate = move->min_rate;
         double max_rate = move->max_rate;
 
+        bool finished = false;
         // Adjust the step size if the acceptance rate is outside the desired range
         if (acc_rate < min_rate) {
             // Decrease step size
@@ -88,26 +90,28 @@ public:
             current_step_size *= adjust_step_factor_;
         } else {
             // If the acceptance rate is within the range, no adjustment needed
-            return true;
+            finished = true;
         }
 
-        // Ensure step size doesn't exceed the max allowable size
-        if (current_step_size > move->step_size_max) {
-            current_step_size = move->step_size_max;
-        }
-        
         if (current_step_size < min_threshold) {
             throw runtime_error("Stepsize below " + to_string(min_threshold));
         }
+
+        // If step_size exceeds max allowed value, set it to max and finish
+        if (current_step_size > move->step_size_max) {
+            current_step_size = move->step_size_max;
+            finished = true;
+        }
+        
         
         // Update the step size in the StepDriverBase object
         move->step_size = current_step_size;
 
-        // *out << "Adjusted " << move->name 
-        //      << " to " << move->step_size 
-        //      << " (rate: " << acc_rate << ")"
-        //      << newline;
-        return false;
+        // std::cout << "Adjusted " << move->name    // DEBUG_SS                       
+        //      << " to " << move->step_size         // DEBUG_SS                   
+        //      << " (rate: " << acc_rate << ")"     // DEBUG_SS                       
+        //      << std::endl;                        // DEBUG_SS   
+        return finished;
     }
 
     // Full auto-adjust function
@@ -118,13 +122,15 @@ public:
     ) {
         int iteration = 0;
 
+        adjust_statistics.clear();
+
         while (true) {
             if (iteration >= max_iterations_) {
                 throw runtime_error(
                     "full_auto_adjust exceeded max_iterations for " + step_driver->name
                 );
             }
-            if (step_driver->step_size >= step_driver->step_size_max) break;
+            // if (step_driver->step_size > step_driver->step_size_max) break;
             double total_accepted = 0;
             double total_tried = 0;
 
@@ -149,7 +155,11 @@ public:
 
             // Adjust the step size based on the collected acceptance rate
             // adjust(step_driver, acceptance_rate)
-            if (adjust(step_driver, acceptance_rate))  break;
+            auto finished = adjust(step_driver, acceptance_rate);
+            adjust_statistics.push_back(
+                std::vector<double>{acceptance_rate, step_driver->step_size}
+            );
+            if (finished)  break;
 
             // Increment iteration count
             iteration++;
@@ -294,14 +304,18 @@ public:
 class RandomWalkHandler {
 
 public:
+    shared_ptr<Logger> out;
     unique_ptr<MCMCHandler> mcmc_handler;
     unique_ptr<StepsizeHandler> ss_handler;
+    std::vector<std::vector<std::vector<double>>> full_adjust_stat;
 
     RandomWalkHandler(
+        shared_ptr<Logger> out,
         unique_ptr<MCMCHandler> mcmc_handler,
         unique_ptr<StepsizeHandler> ss_handler
     ) 
     :
+    out(out),
     mcmc_handler(std::move(mcmc_handler)),
     ss_handler(std::move(ss_handler))
     {
@@ -329,15 +343,19 @@ public:
         return *this;
     }
     
-
     void full_auto_adjust(
         const vector<WalkerConfig>& walkers,
         double Emax_of_step
     ) {
+        full_adjust_stat.clear();
         for (auto& move : mcmc_handler->get_moves()) {
+            // std::cout << "FULL AUTO:      " << move->name << std::endl; // DEBUG_SS
             ss_handler->full_auto_adjust(move, walkers, Emax_of_step);
+            full_adjust_stat.push_back(ss_handler->adjust_statistics);
         }
     }
+
+
 
     // WalkerConfig perform_random_walk(WalkerConfig& walker, double Emax)  {
     //     return mcmc_handler->perform_random_walk(walker, Emax);

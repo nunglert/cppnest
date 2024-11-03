@@ -163,27 +163,6 @@ public:
         return !(*this == other);
     }
 
-     // Serialize the data into a std::vector<double>
-    std::vector<double> serialize() const {
-        std::vector<double> data;
-        // Serialize positions
-        for (int i = 0; i < positions.rows(); ++i) {
-            for (int j = 0; j < positions.cols(); ++j) {
-                data.push_back(positions(i, j));
-            }
-        }
-        // Serialize cell
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                data.push_back(cell(i, j));
-            }
-        }
-        // Serialize energy and volume
-        data.push_back(energy);
-        data.push_back(volume);
-        return data;
-    }
-
     WalkerConfig(int num_atoms) {
         std::random_device rd;
         std::mt19937 gen(rd());
@@ -202,6 +181,28 @@ public:
 
         energy = energy_dis(gen);
         volume = volume_dis(gen);
+    }
+
+
+    // Serialize the data into a std::vector<double>
+    std::vector<double> serialize() const {
+        std::vector<double> data;
+        // Serialize positions
+        for (int i = 0; i < positions.rows(); ++i) {       // loop over n_atoms
+            for (int j = 0; j < positions.cols(); ++j) {   // loop over 3D
+                data.push_back(positions(i, j));
+            }
+        }
+        // Serialize cell
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                data.push_back(cell(i, j));
+            }
+        }
+        // Serialize energy and volume
+        data.push_back(energy);
+        data.push_back(volume);
+        return data;
     }
 
     // Deserialize method with explicit initialization

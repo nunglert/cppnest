@@ -67,6 +67,10 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_StructureUtils COMMAND test_StructureUtils)
     target_link_libraries(test_StructureUtils ${PYTHON_LIBRARIES})
     
+    add_executable(test_PrintUtils test_PrintUtils.cpp)
+    add_test(NAME test_PrintUtils COMMAND test_PrintUtils)
+    target_link_libraries(test_PrintUtils ${PYTHON_LIBRARIES})
+    
     add_executable(test_StructureOutput test_StructureOutput.cpp)
     add_test(NAME test_StructureOutput COMMAND test_StructureOutput)
     target_link_libraries(test_StructureOutput ${PYTHON_LIBRARIES})

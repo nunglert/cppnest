@@ -31,6 +31,10 @@ cmake_minimum_required(VERSION 3.12)
     target_include_directories(ReplicaNestedSampler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     target_link_libraries(ReplicaNestedSampler INTERFACE Threads::Threads)
 
+    add_library(MPIHandler INTERFACE)
+    target_include_directories(MPIHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+    target_link_libraries(MPIHandler INTERFACE  ${MPI_LIBRARIES})
+
     # add_library(ReplicaNestedSamplerMPI SHARED ReplicaNestedSamplerMPI.hpp)  # Use STATIC or SHARED
     # target_include_directories(ReplicaNestedSamplerMPI PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     # target_link_libraries(ReplicaNestedSamplerMPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
@@ -49,6 +53,9 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(StructureUtils INTERFACE)
     target_include_directories(StructureUtils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    add_library(PrintUtils INTERFACE)
+    target_include_directories(PrintUtils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
     add_library(WalkerInitialization INTERFACE)
     target_include_directories(WalkerInitialization INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  

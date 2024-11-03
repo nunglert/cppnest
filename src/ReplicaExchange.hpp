@@ -15,6 +15,42 @@ void resetZeros(std::vector<std::vector<int>>& vec) {
     }
 }
 
+std::string center(const std::string& text, int width) {
+    int padding = width - text.size();
+    if (padding <= 0) return text; // No padding needed if the text is too wide
+    int pad_left = padding / 2;
+    int pad_right = padding - pad_left;
+    return std::string(pad_left, ' ') + text + std::string(pad_right, ' ');
+}
+
+void printSinglePhase(const std::vector<std::vector<int>>& phase_data, int num_replicas, int width, int labelwidth) {
+    // Initialize a vector of strings to store walker swaps, aligned with replica indices
+    std::vector<std::string> swap_strings(num_replicas * 2, "");
+
+    // Iterate over each swap attempt in the phase data
+    for (const auto& attempt : phase_data) {
+        int idx1 = attempt[0];
+        int idx2 = attempt[1];
+        int walker_idx1 = attempt[2];
+        int walker_idx2 = attempt[3];
+        int accepted = attempt[4];
+        swap_strings[idx1 * 2] = center(std::to_string(walker_idx1), width);
+        swap_strings[idx2 * 2] = center(std::to_string(walker_idx2), width);
+
+        std::string swap_info = accepted ? "<--->" : "<-|->";;
+        swap_strings[idx1 * 2 + 1] = center(swap_info, width);
+    }
+
+    // Print phase label
+    std::cout << std::setw(labelwidth) << "phase1";
+
+    // Print the swap strings, aligned with the replica indices
+    for (const auto& swap : swap_strings) {
+        std::cout << std::setw(width) << (swap.empty() ? " " : swap);
+    }
+    std::cout << std::endl;
+}
+
 class ReplicaExchange {
 public:
     ReplicaExchange(
@@ -36,6 +72,7 @@ public:
 
     void doPressureSwapStep(std::vector<std::vector<WalkerConfig>>& replicas, const std::vector<double>& Emax) {
         resetCounters();  // Reset counters at the beginning of each step
+        swap_attempt_stats_.clear();
         for (int cycle = 0; cycle < num_cycles_; ++cycle) {
             performSwapPhase(replicas, swap_phases_.first, Emax);
             performSwapPhase(replicas, swap_phases_.second, Emax);
@@ -56,6 +93,8 @@ public:
     std::pair<std::vector<std::pair<int, int>>, std::vector<std::pair<int, int>>> swap_phases_;
     std::vector<std::vector<int>> swap_attempts_;      // Track number of swap attempts
     std::vector<std::vector<int>> swap_acceptances_;   // Track number of successful swaps
+    std::vector<std::vector<int>> phase_stats_;
+    std::vector<std::vector<std::vector<int>>> swap_attempt_stats_;   // Track number of successful swaps
 
     // Resets counters for attempts and acceptances to zero
     void resetCounters() {
@@ -71,6 +110,7 @@ public:
     }
 
     void performSwapPhase(std::vector<std::vector<WalkerConfig>>& replicas, const std::vector<std::pair<int, int>>& phase_swaps, const std::vector<double>& Emax) {
+        phase_stats_.clear();
         for (const auto& swap : phase_swaps) {
             int idx1 = swap.first;
             int idx2 = swap.second;
@@ -93,7 +133,11 @@ public:
                 // Record an acceptance if the swap was successful
                 swap_acceptances_[idx1][idx2] += 1;
             }
+
+            // std::vector<int> pair_stats_{idx1, idx2, walker_idx1, walker_idx2, accepted};
+            phase_stats_.push_back({idx1, idx2, walker_idx1, walker_idx2, accepted});
         }
+        swap_attempt_stats_.push_back(phase_stats_);
     }
 
     std::tuple<bool, WalkerConfig, WalkerConfig> performPressureSwap(
@@ -152,6 +196,24 @@ public:
             std::cout << "\n";
         }
         std::cout << std::endl;
+    }
+
+    void printSwapAttemptStats() {
+        int labelwidth = 15;
+        int width = 8; // Base width for formatting
+
+        // Print the header line with replica indices
+        std::cout << std::left << std::setw(labelwidth) << "replica_idx";
+        for (int replica_idx = 0; replica_idx < num_replicas_; ++replica_idx) {
+            std::cout << std::setw(2 * width) 
+                      << center(std::to_string(replica_idx), width);
+        }
+        std::cout << std::endl;
+
+        // Print each phase
+        for (const auto& phase_data : swap_attempt_stats_) {
+            printSinglePhase(phase_data, num_replicas_, width, labelwidth);
+        }
     }
 };
 

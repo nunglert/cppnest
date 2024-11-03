@@ -20,6 +20,7 @@
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
 #include "MCMoves.hpp"
+#include "PrintUtils.hpp"
 #include "WalkerInitialization.hpp"
 #include "Logger.hpp"
 #include "DebugNS.hpp"
@@ -63,10 +64,9 @@ public:
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
     std::shared_ptr<RNG> rng_;                   // Random number generator
     std::shared_ptr<JaglaModel> jagla_model_;   // Interaction model (JaglaModel)
-    std::vector<MCMCHandler> mcmc_handlers_;
-    std::vector<StepsizeHandler> ss_handlers_;
-    // std::vector<RandomWalkHandler> handlers_;
-    // StepsizeHandler stepsize_handler_;           // Step size handler
+    // std::vector<MCMCHandler> mcmc_handlers_;
+    // std::vector<StepsizeHandler> ss_handlers_;
+    std::vector<RandomWalkHandler> handlers_;
     InitializeWalkers walker_initializer_;       // Walker initializer
 
     std::vector<WalkerConfig> walkers_;          // List of walkers (configurations)
@@ -103,6 +103,7 @@ public:
         const string& walker_file, 
         const string& energies_file, 
         const string& debug_file, 
+        
         int walklength,                     
         double pressure,                    
         double step_adjust_factor,             
@@ -324,15 +325,16 @@ public:
             // Register steps with the mcmc_handler
             mcmc_handler.initialize();
 
-            // RandomWalkHandler rw_handler(
-            //     make_unique<MCMCHandler>(std::move(mcmc_handler)),
-            //     make_unique<StepsizeHandler>(std::move(ss_handler))
-            // );
+            RandomWalkHandler rw_handler(
+                out,
+                make_unique<MCMCHandler>(std::move(mcmc_handler)),
+                make_unique<StepsizeHandler>(std::move(ss_handler))
+            );
 
             // Add this handler to the vector
-            // handlers_.push_back(std::move(rw_handler));
-            mcmc_handlers_.push_back(std::move(mcmc_handler));
-            ss_handlers_.push_back(std::move(ss_handler));
+            handlers_.push_back(std::move(rw_handler));
+            // mcmc_handlers_.push_back(std::move(mcmc_handler));
+            // ss_handlers_.push_back(std::move(ss_handler));
 
         }
 
@@ -343,7 +345,8 @@ public:
                 n_walkers, 
                 6, // width
                 walklength / n_parallel,
-                mcmc_handlers_[0].num_steps,
+                // mcmc_handlers_[0].num_steps,
+                handlers_[0].mcmc_handler->num_steps,
                 n_parallel
             );
         }
@@ -450,14 +453,10 @@ public:
             debugger->print_walker_indices(iterations_);
             debugger->print_walker_quantities(walkers_);
 
-            // Eigen::MatrixXd ss0(n_parallel, mcmc_handlers_[0].num_steps);
-            // Eigen::MatrixXd acc0(n_parallel, mcmc_handlers_[0].num_steps);
-            // Eigen::MatrixXd tried0(n_parallel, mcmc_handlers_[0].num_steps);
-            // Fill the MatrixXd with step sizes from each handler
             for (int i = 0; i < n_parallel; ++i) {
-                debugger->ss.row(i) = mcmc_handlers_[i].get_step_sizes();
-                debugger->acc.row(i) = mcmc_handlers_[i].get_acc_steps();
-                debugger->tried.row(i) = mcmc_handlers_[i].get_tried_steps();
+                debugger->ss.row(i) = handlers_[i].mcmc_handler->get_step_sizes();
+                debugger->acc.row(i) = handlers_[i].mcmc_handler->get_acc_steps();
+                debugger->tried.row(i) = handlers_[i].mcmc_handler->get_tried_steps();
             }
         }
 
@@ -480,6 +479,10 @@ public:
                 if (emax_ > e_max_prev) {
                     oss << "New Emax above previous Emax in iteration " 
                         << iterations_; 
+                    out->flush();
+                    if (debug) {
+                        debugger->flush();
+                    }
                     throw runtime_error(oss.str());
                 }
 
@@ -535,36 +538,39 @@ public:
         for (int i = 0; i < n_parallel; ++i) {
             auto walk_idx = walk_indices[i];
             auto local_walker = walkers_[walk_idx];
-            walkers_[walk_idx] = mcmc_handlers_[i].perform_random_walk(
+            walkers_[walk_idx] = handlers_[i].mcmc_handler->perform_random_walk(
                 local_walker, emax_
             );
+            // walkers_[walk_idx] = mcmc_handlers_[i].perform_random_walk(
+            //     local_walker, emax_
+            // );
         }
 
         if (debug) {
             std::vector<std::vector<string>> step_sequences;
             for (int i = 0; i < n_parallel; ++i) {
-                // step_sequences.push_back(handlers_[i].mcmc_handler->step_sequence);
-                step_sequences.push_back(mcmc_handlers_[i].step_sequence);
+                step_sequences.push_back(handlers_[i].mcmc_handler->step_sequence);
+                // step_sequences.push_back(mcmc_handlers_[i].step_sequence);
             }
             debugger->print_random_walks(walk_indices, step_sequences);
 
-            // vector<VectorXd> ss;
-            // vector<VectorXd> acc;
-            // vector<VectorXd> tried;
-            // for (const auto& handler : mcmc_handlers_) {
-            //     ss.push_back(handler.get_step_sizes());
-            //     acc.push_back(handler.get_acc_steps());
-            //     tried.push_back(handler.get_tried_steps());
+            // Eigen::MatrixXd ss(n_parallel, mcmc_handlers_[0].num_steps);
+            // Eigen::MatrixXd acc(n_parallel, mcmc_handlers_[0].num_steps);
+            // Eigen::MatrixXd tried(n_parallel, mcmc_handlers_[0].num_steps);
+            // Fill the MatrixXd with step sizes from each handler
+            // for (int i = 0; i < n_parallel; ++i) {
+            //     ss.row(i) = mcmc_handlers_[i].get_step_sizes();
+            //     acc.row(i) = mcmc_handlers_[i].get_acc_steps();
+            //     tried.row(i) = mcmc_handlers_[i].get_tried_steps();
             // }
-
-            Eigen::MatrixXd ss(n_parallel, mcmc_handlers_[0].num_steps);
-            Eigen::MatrixXd acc(n_parallel, mcmc_handlers_[0].num_steps);
-            Eigen::MatrixXd tried(n_parallel, mcmc_handlers_[0].num_steps);
+            Eigen::MatrixXd ss(n_parallel, handlers_[0].mcmc_handler->num_steps);
+            Eigen::MatrixXd acc(n_parallel, handlers_[0].mcmc_handler->num_steps);
+            Eigen::MatrixXd tried(n_parallel, handlers_[0].mcmc_handler->num_steps);
             // Fill the MatrixXd with step sizes from each handler
             for (int i = 0; i < n_parallel; ++i) {
-                ss.row(i) = mcmc_handlers_[i].get_step_sizes();
-                acc.row(i) = mcmc_handlers_[i].get_acc_steps();
-                tried.row(i) = mcmc_handlers_[i].get_tried_steps();
+                ss.row(i) = handlers_[i].mcmc_handler->get_step_sizes();
+                acc.row(i) = handlers_[i].mcmc_handler->get_acc_steps();
+                tried.row(i) = handlers_[i].mcmc_handler->get_tried_steps();
             }
             
 
@@ -574,8 +580,8 @@ public:
             //     tried.push_back(handler.mcmc_handler->get_tried_steps());
             // }
 
-            // auto names = handlers_[0].mcmc_handler->get_step_names();
-            auto names = mcmc_handlers_[0].get_step_names();
+            // auto names = mcmc_handlers_[0].get_step_names();
+            auto names = handlers_[0].mcmc_handler->get_step_names();
             debugger->print_walk_property(
                 walk_indices, 
                 ss, 
@@ -589,6 +595,7 @@ public:
                 names,
                 "acc "
             );
+
             debugger->print_walk_property(
                 walk_indices, 
                 tried - debugger->tried, 
@@ -614,34 +621,43 @@ public:
         // }
         #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
-            for (auto& move : mcmc_handlers_[i].get_moves()) {
-                ss_handlers_[i].full_auto_adjust(move, walkers_, emax_);
-            }
+            handlers_[i].full_auto_adjust(walkers_, emax_);
         }
+        // for (int i = 0; i < n_parallel; ++i) {
+        //     for (auto& move : mcmc_handlers_[i].get_moves()) {
+        //         ss_handlers_[i].full_auto_adjust(move, walkers_, emax_);
+        //     }
+        // }
+        std::vector<std::vector<std::vector<std::vector<double>>>> all_full_adjust_stat;
+        for (int i = 0; i < n_parallel; ++i) {
+            all_full_adjust_stat.push_back(handlers_[i].full_adjust_stat);
+        }
+
+        vector<string> step_names; 
+        for (const auto& driver : handlers_[0].mcmc_handler->step_drivers) {
+            step_names.push_back(driver->get_name());
+        }
+        printAllAdjustStat(out, all_full_adjust_stat, step_names, 8);
+
 
     }
     void print_acc_rates() {
+        *out << "---------------------------------------------------------" << endl;
         const int column_width = 15; // Set column width for alignment
 
         // Print the names of the step types
         *out << std::left << std::setw(column_width) << "Step Types: ";
-        // for (const auto& driver : handlers_[0].mcmc_handler->step_drivers) {
-        for (const auto& driver : mcmc_handlers_[0].step_drivers) {
+        // for (const auto& driver : mcmc_handlers_[0].step_drivers) {
+        for (const auto& driver : handlers_[0].mcmc_handler->step_drivers) {
             *out << std::setw(column_width) << driver->get_name();
         }
         *out << newline;
 
-        // VectorXd total_rates(handlers_[0].mcmc_handler->num_steps);
-        // total_rates.setZero();
-        // for (const auto& handler : handlers_) {
-        //     // cout << handler.compute_acc_rates() << endl;
-        //     total_rates += handler.mcmc_handler->compute_acc_rates();
-        // }
-        VectorXd total_rates(mcmc_handlers_[0].num_steps);
+        VectorXd total_rates(handlers_[0].mcmc_handler->num_steps);
         total_rates.setZero();
-        for (const auto& handler : mcmc_handlers_) {
+        for (const auto& handler : handlers_) {
             // cout << handler.compute_acc_rates() << endl;
-            total_rates += handler.compute_acc_rates();
+            total_rates += handler.mcmc_handler->compute_acc_rates();
         }
         total_rates /= n_parallel;
 
@@ -653,19 +669,11 @@ public:
         }
         *out << newline;
 
-        // VectorXd avg_step_size(handlers_[0].mcmc_handler->num_steps);
-        // total_rates.setZero();
-        // for (const auto& handler : handlers_) {
-        //     // cout << handler.compute_acc_rates() << endl;
-        //     avg_step_size += handler.mcmc_handler->get_step_sizes();
-        // }
-        // avg_step_size /= n_parallel;
-
-        VectorXd avg_step_size(mcmc_handlers_[0].num_steps);
-        total_rates.setZero();
-        for (const auto& handler : mcmc_handlers_) {
+        VectorXd avg_step_size(handlers_[0].mcmc_handler->num_steps);
+        avg_step_size.setZero();
+        for (const auto& handler : handlers_) {
             // cout << handler.compute_acc_rates() << endl;
-            avg_step_size += handler.get_step_sizes();
+            avg_step_size += handler.mcmc_handler->get_step_sizes();
         }
         avg_step_size /= n_parallel;
 

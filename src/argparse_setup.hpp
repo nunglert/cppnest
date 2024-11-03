@@ -80,8 +80,8 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
 
     program.add_argument("--rng_seed")
         .help("Random number generator seed")
-        .default_value(static_cast<unsigned int>(42))
-        .scan<'i', unsigned int>();
+        .default_value(static_cast<int>(42))
+        .scan<'i', int>();
 
     program.add_argument("--min_volume_per_atom")
         .help("Minimum volume per atom")
@@ -95,23 +95,23 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
 
     program.add_argument("--n_replicas")
         .help("Number of replicas in the simulation")
-        .default_value(static_cast<unsigned int>(2))
-        .scan<'i', unsigned int>();
+        .default_value(static_cast<int>(2))
+        .scan<'i', int>();
 
     program.add_argument("--n_walkers")
         .help("Number of walkers in the simulation")
-        .default_value(static_cast<unsigned int>(100))
-        .scan<'i', unsigned int>();
+        .default_value(static_cast<int>(100))
+        .scan<'i', int>();
 
     program.add_argument("--n_atoms")
         .help("Number of atoms in the simulation")
-        .default_value(static_cast<unsigned int>(8))
-        .scan<'i', unsigned int>();
+        .default_value(static_cast<int>(8))
+        .scan<'i', int>();
 
     program.add_argument("--n_parallel")
         .help("Number of atoms in the simulation")
-        .default_value(static_cast<unsigned int>(1))
-        .scan<'i', unsigned int>();
+        .default_value(static_cast<int>(1))
+        .scan<'i', int>();
 
     program.add_argument("--min_distance")
         .help("Minimum distance between atoms")
@@ -121,6 +121,32 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
     program.add_argument("--cell_min_aspect_ratio")
         .help("Minimum cell aspect ratio for shear/stretch steps")
         .default_value(0.9)
+        .scan<'g', double>();
+
+    // Parameters specific to SweepStepDriver
+    program.add_argument("--sweep_ncalls")
+        .help("Number of calls for atomic sweep")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--sweep_step_size")
+        .help("Step size for atomic sweep")
+        .default_value(0.1)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_step_size_max")
+        .help("Maximum step size for atomic sweep")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_min_rate")
+        .help("Minimum acceptance rate for atomic sweep")
+        .default_value(0.2)
+        .scan<'g', double>();
+
+    program.add_argument("--sweep_max_rate")
+        .help("Maximum acceptance rate for atomic sweep")
+        .default_value(0.5)
         .scan<'g', double>();
 
     // Parameters specific to VolumeStepDriver
@@ -136,7 +162,7 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
 
     program.add_argument("--volume_step_size_max")
         .help("Maximum step size for volume adjustment")
-        .default_value(1.0)
+        .default_value(10.0)
         .scan<'g', double>();
 
     program.add_argument("--volume_min_rate")
@@ -206,32 +232,6 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(0.5)
         .scan<'g', double>();
 
-    // Parameters specific to SweepStepDriver
-    program.add_argument("--sweep_ncalls")
-        .help("Number of calls for atomic sweep")
-        .default_value(10)
-        .scan<'i', int>();
-
-    program.add_argument("--sweep_step_size")
-        .help("Step size for atomic sweep")
-        .default_value(0.1)
-        .scan<'g', double>();
-
-    program.add_argument("--sweep_step_size_max")
-        .help("Maximum step size for atomic sweep")
-        .default_value(1.0)
-        .scan<'g', double>();
-
-    program.add_argument("--sweep_min_rate")
-        .help("Minimum acceptance rate for atomic sweep")
-        .default_value(0.2)
-        .scan<'g', double>();
-
-    program.add_argument("--sweep_max_rate")
-        .help("Maximum acceptance rate for atomic sweep")
-        .default_value(0.5)
-        .scan<'g', double>();
-
     program.add_argument("--n_iterations")
         .help("Maximum number of iterations for nested sampling")
         .default_value(500)
@@ -265,6 +265,11 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
     program.add_argument("--num_exchange_cycles")
         .help("Number of replica exchange swaps attempted in sequence")
         .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--swap_pool_size")
+        .help("Size of subpool to reduce MPI communications in replica exchange")
+        .default_value(-1)
         .scan<'i', int>();
 }
 

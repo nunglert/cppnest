@@ -1,4 +1,5 @@
 #include "InteractionModel.hpp"
+#include "StructureOutput.hpp"
 
 bool are_close(double a, double b, double tolerance = 1e-6) {
     return std::abs(a - b) < tolerance;
@@ -129,11 +130,31 @@ void test_move_atom_1() {
 
 }
 
+void compute_energies_file() {
+    JaglaModel model(0.);
+    std::vector<double> params = {3.5, 1.72, 3.0};
+    model.ll_init_model(params.size(), params);
+
+    std::string file("/home/nunglert/code/toyns/experiments/hybrid/run2/output_data/ns.0.traj");
+    // StructureOutput handler(file);
+    auto walkers = loadWalkerConfigs(file);
+
+    std::vector<double> energies;
+    for (auto w : walkers) {
+        model.eval_energy(w);
+        energies.push_back(w.energy);
+        cout << w.energy << endl;
+    }
+}
+
+
 int main() {
 
     test_eval_energy();
 
     test_move_atom_1();
+
+    compute_energies_file();
 
     return 0;
 }

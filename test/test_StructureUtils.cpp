@@ -164,6 +164,32 @@ void test_walker_config_special_members() {
 }
 
 
+bool areWalkersEqual(const WalkerConfig& w1, const WalkerConfig& w2) {
+    return w1 == w2;  // Use the provided comparison operator
+}
+
+void testSerialization(int num_atoms) {
+    // Step 1: Create a WalkerConfig object with known values
+    Eigen::MatrixXd positions = Eigen::MatrixXd::Random(num_atoms, 3);
+    Eigen::Matrix3d cell = Eigen::Matrix3d::Random();
+    double energy = 42.0;
+    double volume = 100.0;
+
+    WalkerConfig original(positions, cell, energy, volume);
+
+    // Step 2: Serialize the original WalkerConfig
+    std::vector<double> serializedData = original.serialize();
+
+    // Step 3: Deserialize the data into a new WalkerConfig
+    WalkerConfig deserialized(num_atoms);
+    deserialized.deserialize(serializedData, num_atoms);
+
+    // Step 4: Check that the original and deserialized objects are equal
+    assert(areWalkersEqual(original, deserialized) && "Serialization/Deserialization failed!");
+
+    std::cout << "Serialization/Deserialization test passed for " << num_atoms << " atoms!" << std::endl;
+}
+
 
 int main() {
 
@@ -174,6 +200,10 @@ int main() {
     test_get_new_cell_positions();
     
     test_walker_config_special_members();
+
+    testSerialization(5);  
+    testSerialization(10); 
+    testSerialization(20);
 
     return 0;
 }
