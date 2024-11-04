@@ -9,6 +9,7 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
 
     ReplicaNestedSampler parallel_sampler(
         false, // debug
+        "",  // log_file
         ".", // working_dir
         0, // seed
         max_iterations,

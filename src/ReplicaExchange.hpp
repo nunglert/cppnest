@@ -7,6 +7,7 @@
 #include <random>
 #include "StructureUtils.hpp"
 #include "RNG.hpp"
+#include "Logger.hpp"
 
 
 void resetZeros(std::vector<std::vector<int>>& vec) {
@@ -23,7 +24,13 @@ std::string center(const std::string& text, int width) {
     return std::string(pad_left, ' ') + text + std::string(pad_right, ' ');
 }
 
-void printSinglePhase(const std::vector<std::vector<int>>& phase_data, int num_replicas, int width, int labelwidth) {
+void printSinglePhase(
+    const std::vector<std::vector<int>>& phase_data, 
+    int num_replicas, 
+    int width, 
+    int labelwidth,
+    shared_ptr<Logger> out
+) {
     // Initialize a vector of strings to store walker swaps, aligned with replica indices
     std::vector<std::string> swap_strings(num_replicas * 2, "");
 
@@ -42,25 +49,40 @@ void printSinglePhase(const std::vector<std::vector<int>>& phase_data, int num_r
     }
 
     // Print phase label
-    std::cout << std::setw(labelwidth) << "phase1";
+    *out << std::setw(labelwidth) << "phase1";
 
     // Print the swap strings, aligned with the replica indices
     for (const auto& swap : swap_strings) {
-        std::cout << std::setw(width) << (swap.empty() ? " " : swap);
+        *out << std::setw(width) << (swap.empty() ? " " : swap);
     }
-    std::cout << std::endl;
+    *out << newline;
 }
 
 class ReplicaExchange {
+
 public:
+    shared_ptr<Logger> out;
+    int num_replicas_;
+    int n_subset_;
+    int num_cycles_;
+    std::shared_ptr<RNG> rng_;
+    std::vector<double> pressures_;
+    std::pair<std::vector<std::pair<int, int>>, std::vector<std::pair<int, int>>> swap_phases_;
+    std::vector<std::vector<int>> swap_attempts_;      // Track number of swap attempts
+    std::vector<std::vector<int>> swap_acceptances_;   // Track number of successful swaps
+    std::vector<std::vector<int>> phase_stats_;
+    std::vector<std::vector<std::vector<int>>> swap_attempt_stats_;   // Track number of successful swaps
+
     ReplicaExchange(
+        shared_ptr<Logger> out,
         int num_replicas, 
         int n_subset, 
         int num_cycles, 
         std::shared_ptr<RNG> rng, 
         const std::vector<double>& pressures
     )
-        : num_replicas_(num_replicas),
+        : out(out),
+          num_replicas_(num_replicas),
           n_subset_(n_subset),
           num_cycles_(num_cycles),
           rng_(rng),
@@ -83,18 +105,6 @@ public:
     int getSwapAttempts(int replica1, int replica2) const { return swap_attempts_[replica1][replica2]; }
 
     int getSwapAcceptances(int replica1, int replica2) const { return swap_acceptances_[replica1][replica2]; }
-
-public:
-    int num_replicas_;
-    int n_subset_;
-    int num_cycles_;
-    std::shared_ptr<RNG> rng_;
-    std::vector<double> pressures_;
-    std::pair<std::vector<std::pair<int, int>>, std::vector<std::pair<int, int>>> swap_phases_;
-    std::vector<std::vector<int>> swap_attempts_;      // Track number of swap attempts
-    std::vector<std::vector<int>> swap_acceptances_;   // Track number of successful swaps
-    std::vector<std::vector<int>> phase_stats_;
-    std::vector<std::vector<std::vector<int>>> swap_attempt_stats_;   // Track number of successful swaps
 
     // Resets counters for attempts and acceptances to zero
     void resetCounters() {
@@ -173,29 +183,29 @@ public:
     }
 
     void printAcceptanceRates() const {
-        std::cout << "Replica Exchange Acceptance Rates (in %):\n";
-        std::cout << "   "; // initial spacing for column headers
+        *out << "Replica Exchange Acceptance Rates (in %):\n";
+        *out << "   "; // initial spacing for column headers
         for (size_t j = 0; j < swap_attempts_.size(); ++j) {
-            std::cout << std::setw(8) << j;
+            *out << std::setw(8) << j;
         }
-        std::cout << "\n";
+        *out << "\n";
 
         for (size_t i = 0; i < swap_attempts_.size(); ++i) {
-            std::cout << std::setw(2) << i << ": "; // row header for replica
+            *out << std::setw(2) << i << ": "; // row header for replica
             for (size_t j = 0; j < swap_attempts_[i].size(); ++j) {
                 if (i == j || swap_attempts_[i][j] == 0) {
                     // Skip self-comparisons and empty swap slots
-                    std::cout << std::setw(8) << "-";
+                    *out << std::setw(8) << "-";
                 } else {
                     int attempts = swap_attempts_[i][j];
                     int accepts = swap_acceptances_[i][j];
                     double rate = (attempts > 0) ? (static_cast<double>(accepts) / attempts) * 100.0 : 0.0;
-                    std::cout << std::setw(8) << std::fixed << std::setprecision(2) << rate;
+                    *out << std::setw(8) << std::fixed << std::setprecision(2) << rate;
                 }
             }
-            std::cout << "\n";
+            *out << "\n";
         }
-        std::cout << std::endl;
+        *out << newline;
     }
 
     void printSwapAttemptStats() {
@@ -203,16 +213,16 @@ public:
         int width = 8; // Base width for formatting
 
         // Print the header line with replica indices
-        std::cout << std::left << std::setw(labelwidth) << "replica_idx";
+        *out << std::left << std::setw(labelwidth) << "replica_idx";
         for (int replica_idx = 0; replica_idx < num_replicas_; ++replica_idx) {
-            std::cout << std::setw(2 * width) 
+            *out << std::setw(2 * width) 
                       << center(std::to_string(replica_idx), width);
         }
-        std::cout << std::endl;
+        *out << newline;
 
         // Print each phase
         for (const auto& phase_data : swap_attempt_stats_) {
-            printSinglePhase(phase_data, num_replicas_, width, labelwidth);
+            printSinglePhase(phase_data, num_replicas_, width, labelwidth, out);
         }
     }
 };

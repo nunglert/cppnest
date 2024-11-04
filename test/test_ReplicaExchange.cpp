@@ -78,7 +78,8 @@ void testPerformPressureSwap() {
 
     // Set up a ReplicaExchange object and perform a pressure swap
     std::shared_ptr<RNG> rng = std::make_shared<RNG>();
-    ReplicaExchange replicaExchange(2, 1, 1, rng, {pressure1, pressure2});
+    std::shared_ptr<Logger> out = std::make_shared<Logger>();
+    ReplicaExchange replicaExchange(out, 2, 1, 1, rng, {pressure1, pressure2});
     auto [accepted, swapped1, swapped2] = replicaExchange.performPressureSwap(
         walker1, 
         walker2, 
@@ -113,7 +114,8 @@ void testSwapCounters() {
     std::vector<std::vector<WalkerConfig>> replicas(num_replicas, std::vector<WalkerConfig>(1, WalkerConfig(Eigen::MatrixXd::Random(5, 3), Eigen::Matrix3d::Identity(), 100.0)));
 
     std::shared_ptr<RNG> rng = std::make_shared<RNG>();
-    ReplicaExchange replicaExchange(num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
+    std::shared_ptr<Logger> out = std::make_shared<Logger>();
+    ReplicaExchange replicaExchange(out, num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
     std::vector<double> Emax = {200.0, 200.0, 200.0, 200.0};
 
     // Perform one step and verify counters
@@ -134,7 +136,8 @@ void testCountersReset() {
     std::vector<std::vector<WalkerConfig>> replicas(num_replicas, std::vector<WalkerConfig>(1, WalkerConfig(Eigen::MatrixXd::Random(5, 3), Eigen::Matrix3d::Identity(), 100.0)));
 
     std::shared_ptr<RNG> rng = std::make_shared<RNG>();
-    ReplicaExchange replicaExchange(num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
+    std::shared_ptr<Logger> out = std::make_shared<Logger>();
+    ReplicaExchange replicaExchange(out, num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
     std::vector<double> Emax = {200.0, 200.0, 200.0, 200.0};
 
     replicaExchange.doPressureSwapStep(replicas, Emax);
@@ -154,7 +157,8 @@ void test_printSwapAttemptStats() {
     std::vector<std::vector<WalkerConfig>> replicas(num_replicas, std::vector<WalkerConfig>(1, WalkerConfig(Eigen::MatrixXd::Random(5, 3), Eigen::Matrix3d::Identity(), 100.0)));
 
     std::shared_ptr<RNG> rng = std::make_shared<RNG>();
-    ReplicaExchange replicaExchange(num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
+    std::shared_ptr<Logger> out = std::make_shared<Logger>();
+    ReplicaExchange replicaExchange(out, num_replicas, 1, 1, rng, {2.0, 2.5, 3.0, 3.5});
     std::vector<double> Emax = {200.0, 200.0, 200.0, 200.0};
 
     replicaExchange.doPressureSwapStep(replicas, Emax);

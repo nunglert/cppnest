@@ -53,6 +53,7 @@ int main(int argc, char* argv[]) {
 
 
     // Extract arguments
+    std::string log_file = program.get<std::string>("--log_file");
     bool debug = program.get<bool>("--debug");
     std::string working_dir = program.get<std::string>("--working_dir");
     int walklength = program.get<int>("--walklength");
@@ -106,15 +107,17 @@ int main(int argc, char* argv[]) {
     int snapshot_interval = program.get<int>("--snapshot_interval");
     int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     int swap_pool_size = program.get<int>("--swap_pool_size");
+    int swap_interval = program.get<int>("--swap_interval");
     
-    if (swap_pool_size < 0) {
-        swap_pool_size = n_walkers;
-    }
+    // if (swap_pool_size < 0) {
+    //     swap_pool_size = n_walkers;
+    // }
     // Initialize NestedSampler with parsed arguments
     try {
         ReplicaNestedSamplerMPI sampler(
             debug,
             working_dir,
+            log_file,
             rng_seed,
             n_iterations,
             walklength,
@@ -160,7 +163,8 @@ int main(int argc, char* argv[]) {
             snapshot_interval,
 
             num_exchange_cycles,
-            swap_pool_size
+            swap_pool_size,
+            swap_interval
         );
 
         sampler.run_all();

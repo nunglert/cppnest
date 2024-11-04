@@ -39,9 +39,6 @@ cmake_minimum_required(VERSION 3.12)
     # target_include_directories(ReplicaNestedSamplerMPI PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     # target_link_libraries(ReplicaNestedSamplerMPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
 
-    add_executable(run_jagla_replicas_MPI run_jagla_replicas_MPI.cpp)
-    target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
-
     add_library(MCMCHandler INTERFACE)
     target_include_directories(MCMCHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
 
@@ -81,9 +78,12 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
     target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS})
     
-    add_executable(run_jagla_replicas run_jagla_replicas.cpp)
-    target_link_libraries(run_jagla_replicas ReplicaNestedSampler Threads::Threads OpenMP::OpenMP_CXX)
-    target_compile_options(run_jagla_replicas PUBLIC ${OpenMP_CXX_FLAGS})
+    # add_executable(run_jagla_replicas run_jagla_replicas.cpp)
+    # target_link_libraries(run_jagla_replicas ReplicaNestedSampler Threads::Threads OpenMP::OpenMP_CXX)
+    # target_compile_options(run_jagla_replicas PUBLIC ${OpenMP_CXX_FLAGS})
+
+    add_executable(run_jagla_replicas_MPI run_jagla_replicas_MPI.cpp)
+    target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
 
 # tests
 

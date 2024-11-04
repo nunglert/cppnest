@@ -18,17 +18,19 @@ namespace fs = filesystem;
 class ReplicaNestedSampler {
 
 public:
+    string working_dir; 
+    shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
     std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
     std::shared_ptr<RNG> rng_; 
     ReplicaExchange exchange_handler; 
-    string working_dir; 
     
     // Constructor for ReplicaNestedSampler
     ReplicaNestedSampler(
         bool debug,
+        string log_file,
         string working_dir,
         int rng_seed,
         int max_iterations,
@@ -77,15 +79,20 @@ public:
 
         int num_exchange_cycles
     ) 
-        : max_iterations_(max_iterations), 
+        :
+        working_dir(working_dir),
+        out(
+            make_shared<Logger>((log_file == "") ? "" : working_dir / fs::path(log_file))
+        ),
+        max_iterations_(max_iterations), 
         exchange_handler(
+            out,
             pressures.size(),
             n_walkers,
             num_exchange_cycles,
             make_shared<RNG>(rng_seed),
             pressures
-        ),
-        working_dir(working_dir)
+        )
     {   
         num_samplers_ = pressures.size();
 
@@ -233,11 +240,11 @@ private:
 
 
 
-
-
 class ReplicaNestedSamplerMPI {
 
 public:
+    fs::path working_dir_;
+    shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
     unique_ptr<NestedSampler> sampler_;  // Vector of NestedSampler instances
@@ -245,18 +252,19 @@ public:
     std::shared_ptr<RNG> main_rng_; 
     unique_ptr<ReplicaExchange> exchange_handler; 
     unique_ptr<MPIHandler> mpi_handler; 
-    string working_dir; 
     int mpi_rank_, mpi_size_;            // MPI rank and size
     const int n_atoms;
     const int n_walkers;
     const int walker_data_size;
     const int num_exchange_cycles;
     const int swap_pool_size;
+    const int swap_interval;
 
     // Constructor for ReplicaNestedSamplerMPI
     ReplicaNestedSamplerMPI(
         bool debug,
         string working_dir,
+        string log_file,
         int rng_seed,
         int max_iterations,
         int walklength,
@@ -305,20 +313,25 @@ public:
         int snapshot_interval,
 
         int num_exchange_cycles,
-        int swap_pool_size
+        int swap_pool_size,
+        int swap_interval
     ) 
-        : max_iterations_(max_iterations), 
-        working_dir(working_dir),
+        : 
+        working_dir_(working_dir),
+        out(
+            make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
+        ),
+        max_iterations_(max_iterations), 
         n_atoms(n_atoms),
         n_walkers(n_walkers),
         walker_data_size(3 * n_atoms + 9 + 2),
         num_exchange_cycles(num_exchange_cycles),
-        swap_pool_size(swap_pool_size)
+        swap_pool_size(swap_pool_size),
+        swap_interval(swap_interval)
     {
         if (swap_pool_size > n_walkers) {
             throw std::runtime_error("swap_pool can not be larger than n_walkers!");
         }
-
 
         // Set up the output directory
         setup_output_directory();
@@ -337,14 +350,6 @@ public:
 
         num_samplers_ = pressures.size();
 
-        // Divide samplers among MPI processes
-        // int samplers_per_process = num_samplers_ / mpi_size_;
-        // int remainder = num_samplers_ % mpi_size_;
-        // int start_index = mpi_rank_ * samplers_per_process + min(mpi_rank_, remainder);
-        // int end_index = start_index + samplers_per_process + (mpi_rank_ < remainder ? 1 : 0);
-
-        // Initialize NestedSampler instances for this MPI process
-        // for (int i = start_index; i < end_index; ++i) {
         int i = mpi_rank_;
         double pressure = pressures[i];
         int seed = rng_seed + i; // TODO: properly handle RNG here
@@ -359,8 +364,9 @@ public:
         main_rng_ = make_shared<RNG>(seed);
 
         exchange_handler = make_unique<ReplicaExchange>(
+            out,
             pressures.size(),
-            n_walkers,
+            (swap_pool_size < 0) ? n_walkers : swap_pool_size,
             num_exchange_cycles,
             main_rng_,
             pressures
@@ -370,7 +376,7 @@ public:
             mpi_rank_,
             mpi_size_,
             n_atoms,
-            n_walkers,
+            (swap_pool_size < 0) ? n_walkers : swap_pool_size,
             walker_data_size
         );
 
@@ -428,21 +434,14 @@ public:
             traj_interval,
             snapshot_interval
         );
-        cout << "Initialized NestedSampler index " << i << endl; 
-        // }
+        *out << "Initialized NestedSampler index " << i << newline; 
 
         sampler_->initializeWalkers();
-
-        // for (auto& sampler : samplers_) {
-        //     sampler.initializeWalkers();
-        // }
-
-        
     }
 
     void run_all() {
 
-        cout << "Starting replica-exchange NS run" << endl;
+        if (mpi_rank_ == 0) *out << "Starting replica-exchange NS run" << newline;
 
         double total_iteration_time = 0.0;
         double total_communication_time = 0.0;
@@ -458,61 +457,92 @@ public:
             auto iteration_time = std::chrono::duration<double>(iteration_end - iteration_start).count();
             total_iteration_time += iteration_time;
 
-            // Collect all walkers in root process
-            auto communication_start = std::chrono::high_resolution_clock::now();
-
-            std::vector<WalkerConfig> local_walker_pool;
-            local_walker_pool = sampler_->get_walkers(); 
-
-            std::vector<std::vector<WalkerConfig>> global_walker_pools = mpi_handler->gatherWalkers(local_walker_pool);
-
-            auto all_Emax = mpi_handler->gatherEmax(sampler_->emax_);
-
-            // Perform replica exchange on the root process
             if (mpi_rank_ == 0) {
-                if (num_exchange_cycles > 0) {
-                    exchange_handler->doPressureSwapStep(global_walker_pools, all_Emax);
+                *out << "iteration time: " << iteration_time << " seconds" << newline;
+            }
+
+            if (i_ns_step % swap_interval == 0) {
+
+                // Collect all walkers in root process
+                auto communication_start = std::chrono::high_resolution_clock::now();
+
+                std::vector<WalkerConfig> local_walker_pool;
+                local_walker_pool = sampler_->get_walkers(); 
+
+                std::vector<int> transfer_indices;
+                std::vector<WalkerConfig> walkers_to_transfer;       
+                if (swap_pool_size > 0) {
+                    main_rng_->selectRandomSubset(
+                        local_walker_pool, 
+                        walkers_to_transfer, 
+                        swap_pool_size, 
+                        transfer_indices
+                    );
+                } else {
+                    walkers_to_transfer = local_walker_pool;
                 }
+
+
+                std::vector<std::vector<WalkerConfig>> global_walker_pools = mpi_handler->gatherWalkers(walkers_to_transfer);
+
+                auto all_Emax = mpi_handler->gatherEmax(sampler_->emax_);
+
+                // Perform replica exchange on the root process
+                if (mpi_rank_ == 0) {
+                    if (num_exchange_cycles > 0) {
+                        exchange_handler->doPressureSwapStep(global_walker_pools, all_Emax);
+                    }
+                }
+
+                // Redistribute all walkers
+                mpi_handler->scatterWalkers(global_walker_pools, walkers_to_transfer);
+
+                // Update the samplers with the new pool of walkers
+                if (swap_pool_size > 0) {
+                    // cout << transfer_indices.size() << "  " 
+                    //      << walkers_to_transfer.size() << "  " 
+                    //      << local_walker_pool.size() << endl;
+                    for (size_t i = 0; i < transfer_indices.size(); ++i) {
+                        local_walker_pool[transfer_indices[i]] = walkers_to_transfer[i];
+                    }
+                } else {
+                    local_walker_pool = walkers_to_transfer;
+                }
+
+                sampler_->walkers_ = local_walker_pool;
+
+                // End timing the communication
+                auto communication_end = std::chrono::high_resolution_clock::now();
+                auto communication_time = std::chrono::duration<double>(communication_end - communication_start).count();
+                total_communication_time += communication_time;
+                
+                if (mpi_rank_ == 0) {
+                    *out << "communication time: " << communication_time << " seconds" << newline;
+                    exchange_handler->printAcceptanceRates();
+                    exchange_handler->printSwapAttemptStats();
+                }
+
             }
-
-            // Redistribute all walkers
-            mpi_handler->scatterWalkers(global_walker_pools, local_walker_pool);
-
-            // Update the samplers with the new pool of walkers
-            sampler_->walkers_ = local_walker_pool;
-
-            // End timing the communication
-            auto communication_end = std::chrono::high_resolution_clock::now();
-            auto communication_time = std::chrono::duration<double>(communication_end - communication_start).count();
-            total_communication_time += communication_time;
-
-            if (mpi_rank_ == 0) {
-                std::cout << "iteration time: " << iteration_time << " seconds" << std::endl;
-                std::cout << "communication time: " << communication_time << " seconds" << std::endl;
-                exchange_handler->printAcceptanceRates();
-                exchange_handler->printSwapAttemptStats();
-            }
-
         }
 
         if (mpi_rank_ == 0) {
-            std::cout << "All NestedSampler instances completed." << std::endl;
-            std::cout << "Total iteration time: " << total_iteration_time << " seconds" << std::endl;
-            std::cout << "Total communication time: " << total_communication_time << " seconds" << std::endl;
+            *out << "All NestedSampler instances completed." << newline;
+            *out << "Total iteration time: " << total_iteration_time << " seconds" << newline;
+            *out << "Total communication time: " << total_communication_time << " seconds" << newline;
         }
     }
 
 private:
     // Set up the output directory
     void setup_output_directory() {
-        output_directory_ = fs::path(working_dir) / "output_data";
+        output_directory_ = working_dir_ / "output_data";
         if (!fs::exists(output_directory_)) {
             fs::create_directories(output_directory_);
             if (mpi_rank_ == 0) {
-                std::cout << "Created output directory: " << output_directory_ << std::endl;
+                *out << "Created output directory: " << output_directory_ << newline;
             }
         } else if (mpi_rank_ == 0) {
-            std::cout << "Using existing output directory: " << output_directory_ << std::endl;
+            *out << "Using existing output directory: " << output_directory_ << newline;
         }
     }
 };

@@ -85,6 +85,38 @@ public:
         return indices;
     }
 
+    // Function to select a random subset of indices from the full set without replacement
+    std::vector<int> selectRandomSubsetIndices(int n_total, int subset_size) {
+        std::vector<int> indices(n_total);
+        for (int i = 0; i < n_total; ++i) {
+            indices[i] = i;
+        }
+
+        shuffle(indices);
+        indices.resize(subset_size);
+
+        return indices;
+    }
+
+    template<typename T>
+    void selectRandomSubset(
+        const T& full_pool, 
+        T& subset, 
+        int subset_size, 
+        std::vector<int>& selected_indices
+    ) {
+        // Get the random subset of indices
+        selected_indices = selectRandomSubsetIndices(
+            full_pool.size(), subset_size
+        );
+
+        // Use the indices to populate the subset
+        subset.clear();
+        for (int idx : selected_indices ) {
+            subset.push_back(full_pool[idx]);
+        }
+    }
+
     int sampleIndex(const std::vector<double>& probabilities) {
         std::discrete_distribution<> distribution(probabilities.begin(), probabilities.end());
         return distribution(rng_engine);

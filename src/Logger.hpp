@@ -14,7 +14,7 @@ class Logger {
 public:
     // Constructor: Determine if logging to stdout or file based on the file name
     Logger(const std::string& file_name = "")
-        : log_stream_(nullptr) {
+        : log_stream_(nullptr), file_name_(file_name) {
         if (file_name.empty()) {
             // If the file name is empty, use stdout
             log_stream_ = &std::cout;
@@ -27,13 +27,12 @@ public:
             log_stream_ = log_file_.get();
         }
     }
-    
+
     Logger(const Logger&) = delete;
     Logger& operator=(const Logger&) = delete;
 
     Logger(Logger&& other) noexcept
-        : log_file_(std::move(other.log_file_)) {
-        // Set log_stream_ based on whether log_file_ was moved
+        : log_file_(std::move(other.log_file_)), file_name_(std::move(other.file_name_)) {
         log_stream_ = log_file_ ? log_file_.get() : &std::cout;
         other.log_stream_ = nullptr;
     }
@@ -42,8 +41,7 @@ public:
     Logger& operator=(Logger&& other) noexcept {
         if (this != &other) {
             log_file_ = std::move(other.log_file_);
-            
-            // Set log_stream_ based on whether log_file_ was moved
+            file_name_ = std::move(other.file_name_);
             log_stream_ = log_file_ ? log_file_.get() : &std::cout;
             other.log_stream_ = nullptr;
         }
@@ -72,9 +70,22 @@ public:
         log_stream_->flush();
     }
 
+    // Clear the contents of the log file
+    void clear() {
+        if (!file_name_.empty()) {  // Only clear if a file name is provided
+            log_file_.reset();      // Close the file if it's currently open
+            log_file_ = std::make_unique<std::ofstream>(file_name_, std::ios::out | std::ios::trunc);
+            if (!log_file_->is_open()) {
+                throw std::runtime_error("Failed to clear log file: " + file_name_);
+            }
+            log_stream_ = log_file_.get();  // Reset the log stream to the cleared file
+        }
+    }
+
 private:
     std::ostream* log_stream_;                     // Pointer to the active output stream
     std::unique_ptr<std::ofstream> log_file_;      // File stream for file output (if needed)
+    std::string file_name_;                        // Store the file name for clearing
 };
 
 // Define a newline function to be used as a manipulator

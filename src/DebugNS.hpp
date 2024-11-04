@@ -244,6 +244,11 @@ public:
         file_.flush();
     }
 
+    void clear() {
+        file_extended_.clear();
+        file_.flush();
+    }
+
     void print_iteration(Logger &log, int i_ns_step) {
         log << create_centered_x(to_string(i_ns_step), width * (n_walkers + 1), '-') << newline;
         iteration += 1;
@@ -398,56 +403,6 @@ public:
         }
         flush();
     }
-
-
-    // void print_step_sizes(
-    //     std::vector<int> walk_indices, 
-    //     std::vector<VectorXd> step_sizes,
-    //     std::vector<std::string> step_names
-    // ) {
-    //     print_walk_property(
-    //         walk_indices,
-    //         step_sizes,
-    //         step_names,
-    //         "ss "
-    //     );
-    // }
-
-    // void print_tried_steps(
-    //     std::vector<int> walk_indices, 
-    //     std::vector<VectorXd> tried_steps,
-    //     std::vector<std::string> step_names
-    // ) {
-    //     if (iteration == 0) {
-    //         tried_prev = initializeWithZeros(tried_steps);
-    //     }
-    //     auto tried_diff = subtractVectors(tried_steps, tried_prev);
-
-    //     print_walk_property(
-    //         walk_indices,
-    //         tried_diff,
-    //         step_names,
-    //         "try "
-    //     );
-    //     tried_prev = tried
-    // }
-
-    // void print_tried_steps(
-    //     std::vector<int> walk_indices, 
-    //     std::vector<VectorXd> step_sizes,
-    //     std::vector<std::string> step_names
-    // ) {
-    //     if (iteration == 0) {
-    //         tried_prev = initializeWithZeros(step_sizes);
-    //     }
-
-    //     print_walk_property(
-    //         walk_indices,
-    //         step_sizes,
-    //         step_names,
-    //         "try "
-    //     );
-    // }
 
 };
 

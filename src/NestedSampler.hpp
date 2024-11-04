@@ -450,6 +450,9 @@ public:
         // Update Emax
         // emax_ = *std::max_element(walker_energies_.begin(), walker_energies_.end());
         if (debug) {
+            if (iterations_ % 50 == 0) {
+                debugger->clear();
+            }
             debugger->print_walker_indices(iterations_);
             debugger->print_walker_quantities(walkers_);
 

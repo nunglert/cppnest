@@ -49,6 +49,11 @@ void printAllArguments(const argparse::ArgumentParser& program, const std::vecto
 
 void setupArgumentParser(argparse::ArgumentParser &program) {
     // Define command-line arguments
+    program.add_argument("--log_file")
+        .help("File to write logs. Use '' for stdout")
+        .default_value("")
+        .required();
+
     program.add_argument("--debug")
         .help("Whether to write debug information with DebugNS")
         .default_value(false)
@@ -269,6 +274,11 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
 
     program.add_argument("--swap_pool_size")
         .help("Size of subpool to reduce MPI communications in replica exchange")
+        .default_value(-1)
+        .scan<'i', int>();
+
+    program.add_argument("--swap_interval")
+        .help("Perform swaps every swap_intervalth iteration")
         .default_value(-1)
         .scan<'i', int>();
 }
