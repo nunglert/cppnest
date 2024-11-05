@@ -246,7 +246,7 @@ public:
 
     void clear() {
         file_extended_.clear();
-        file_.flush();
+        file_.clear();
     }
 
     void print_iteration(Logger &log, int i_ns_step) {
