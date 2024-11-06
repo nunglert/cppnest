@@ -98,7 +98,7 @@ public:
         bool append = true
     );
 
-    std::vector<WalkerConfig> loadWalkerConfigs();
+    // std::vector<WalkerConfig> loadWalkerConfigs();
 
 
 private:
@@ -227,7 +227,7 @@ void StructureOutput::saveWalkerConfigs(
     const std::string& filename,
     bool append
 ) {
-    bool first_write = !append;  // Determines if we overwrite or append
+    bool first_write = append;  // Determines if we overwrite or append
 
     for (const auto& w : walkers) {
         saveWalkerConfig(w, filename, first_write);  // Write the first configuration based on the append flag

@@ -3,6 +3,28 @@
 #include "StructureOutput.hpp"
 
 
+#define ASSERT(condition, message) \
+    do { \
+        if (!(condition)) { \
+            std::cerr << "Assertion failed: " << (message) << "\n"; \
+            std::abort(); \
+        } \
+    } while (0)
+
+
+// Helper function to create a test WalkerConfig.
+WalkerConfig CreateTestWalkerConfig() {
+    Eigen::MatrixXd positions(2, 3);
+    positions << 1.0, 2.0, 3.0,
+                 4.0, 5.0, 6.0;
+    Eigen::Matrix3d cell;
+    cell << 1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.0, 0.0, 1.0;
+    double energy = 10.0;
+    return WalkerConfig{positions, cell, energy};
+}
+
 // Function to verify if the file content matches expectations
 void verifyFileContent(const std::string& filename, int expected_lines) {
     std::ifstream file(filename);
@@ -143,12 +165,77 @@ void testSaveWalker() {
     }
 }
 
+
+void testSaveAndLoadMultipleConfigs() {
+    std::string filename = "test_multiple_configs.txt";
+    StructureOutput output(filename);
+
+    std::vector<WalkerConfig> walkers = {CreateTestWalkerConfig(), CreateTestWalkerConfig()};
+    output.saveWalkerConfigs(walkers, filename);
+
+    std::vector<WalkerConfig> loadedConfigs = loadWalkerConfigs(filename);
+
+    assert(loadedConfigs.size() == walkers.size());
+    for (size_t i = 0; i < walkers.size(); ++i) {
+        assert(loadedConfigs[i].positions.isApprox(walkers[i].positions));
+        assert(loadedConfigs[i].cell.isApprox(walkers[i].cell));
+        assert(loadedConfigs[i].energy == walkers[i].energy);
+    }
+
+    std::cout << "testSaveAndLoadMultipleConfigs passed." << std::endl;
+
+    // Clean up
+    std::remove(filename.c_str());
+}
+
+
+void testAppendMode() {
+    std::string filename = "test_append_mode.txt";
+    StructureOutput output(filename);
+
+    // Save two configurations without append (overwrite).
+    std::vector<WalkerConfig> walkers = {CreateTestWalkerConfig(), CreateTestWalkerConfig()};
+    output.saveWalkerConfigs(walkers, filename, /*append=*/false);
+
+    // Save another configuration with append mode.
+    WalkerConfig additionalWalker = CreateTestWalkerConfig();
+    output.saveWalkerConfig(additionalWalker, filename, /*append=*/true);
+
+    std::vector<WalkerConfig> loadedConfigs = loadWalkerConfigs(filename);
+
+    assert(loadedConfigs.size() == 3);  // Expect 2 initial + 1 appended.
+    assert(loadedConfigs[0].positions.isApprox(walkers[0].positions));
+    assert(loadedConfigs[1].positions.isApprox(walkers[1].positions));
+    assert(loadedConfigs[2].positions.isApprox(additionalWalker.positions));
+
+    additionalWalker = CreateTestWalkerConfig();
+    output.saveWalkerConfig(additionalWalker, filename, /*append=*/false);
+    loadedConfigs = loadWalkerConfigs(filename);
+    assert(loadedConfigs.size() == 1);  // Expect 2 initial + 1 appended.
+
+    std::vector<WalkerConfig> new_walkers = {CreateTestWalkerConfig(), CreateTestWalkerConfig()};
+    output.saveWalkerConfigs(new_walkers, filename, /*append=*/false);
+    loadedConfigs = loadWalkerConfigs(filename);
+    // std::cout << "Loaded: " << loadedConfigs.size() << std::endl;
+    assert(loadedConfigs.size() == new_walkers.size());
+
+
+    std::cout << "testAppendMode passed." << std::endl;
+
+    // Clean up
+    std::remove(filename.c_str());
+}
+
 int main() {
     testEnergiesFileHandler();
 
     testSaveAndLoad();
 
     testSaveWalker();
+
+    testSaveAndLoadMultipleConfigs();
+    
+    testAppendMode();
     
     return 0;
 }

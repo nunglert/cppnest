@@ -537,16 +537,25 @@ public:
         //         local_walker, emax_
         //     );
         // }
+        std::vector<double> walk_timings(n_parallel, 0);
         #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
+            // auto walk_start = std::chrono::high_resolution_clock::now();
+            // auto walk_start = omp_get_wtime();
+
             auto walk_idx = walk_indices[i];
             auto local_walker = walkers_[walk_idx];
             walkers_[walk_idx] = handlers_[i].mcmc_handler->perform_random_walk(
                 local_walker, emax_
             );
-            // walkers_[walk_idx] = mcmc_handlers_[i].perform_random_walk(
-            //     local_walker, emax_
-            // );
+
+            // auto walk_end = omp_get_wtime();
+            // auto walk_time = walk_end - walk_start;
+            // auto walk_end = std::chrono::high_resolution_clock::now();
+            // auto walk_time = std::chrono::duration<double>(
+            //     walk_end - walk_start
+            // ).count();
+            // walk_timings[i] = walk_time;
         }
 
         if (debug) {
@@ -557,15 +566,6 @@ public:
             }
             debugger->print_random_walks(walk_indices, step_sequences);
 
-            // Eigen::MatrixXd ss(n_parallel, mcmc_handlers_[0].num_steps);
-            // Eigen::MatrixXd acc(n_parallel, mcmc_handlers_[0].num_steps);
-            // Eigen::MatrixXd tried(n_parallel, mcmc_handlers_[0].num_steps);
-            // Fill the MatrixXd with step sizes from each handler
-            // for (int i = 0; i < n_parallel; ++i) {
-            //     ss.row(i) = mcmc_handlers_[i].get_step_sizes();
-            //     acc.row(i) = mcmc_handlers_[i].get_acc_steps();
-            //     tried.row(i) = mcmc_handlers_[i].get_tried_steps();
-            // }
             Eigen::MatrixXd ss(n_parallel, handlers_[0].mcmc_handler->num_steps);
             Eigen::MatrixXd acc(n_parallel, handlers_[0].mcmc_handler->num_steps);
             Eigen::MatrixXd tried(n_parallel, handlers_[0].mcmc_handler->num_steps);
@@ -576,13 +576,6 @@ public:
                 tried.row(i) = handlers_[i].mcmc_handler->get_tried_steps();
             }
             
-
-            // for (const auto& handler : handlers_) {
-            //     ss.push_back(handler.mcmc_handler->get_step_sizes());
-            //     acc.push_back(handler.mcmc_handler->get_acc_steps());
-            //     tried.push_back(handler.mcmc_handler->get_tried_steps());
-            // }
-
             // auto names = mcmc_handlers_[0].get_step_names();
             auto names = handlers_[0].mcmc_handler->get_step_names();
             debugger->print_walk_property(
@@ -591,7 +584,7 @@ public:
                 names,
                 "ss "
             );
-            
+
             debugger->print_walk_property(
                 walk_indices, 
                 acc - debugger->acc, 
@@ -604,6 +597,12 @@ public:
                 tried - debugger->tried, 
                 names,
                 "try "
+            );
+
+            debugger->print_walk_property_vec(
+                walk_indices, 
+                walk_timings, 
+                "time"
             );
 
             debugger->print_walker_quantities(walkers_);

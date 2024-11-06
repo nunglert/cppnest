@@ -154,7 +154,7 @@ int main() {
 
     test_move_atom_1();
 
-    compute_energies_file();
+    // compute_energies_file();
 
     return 0;
 }

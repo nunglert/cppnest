@@ -404,6 +404,31 @@ public:
         flush();
     }
 
+    // walk_property: shape (n_parallel, n_step_types)
+    void print_walk_property_vec(
+        const std::vector<int>& walk_indices, 
+        const std::vector<double>& walk_property,
+        const std::string& label = ""
+    ) {
+        int k = 0;
+        std::vector<std::string> walks;
+        for (int i = 0; i < n_walkers; i++) {
+            if (
+                std::find(walk_indices.begin(), walk_indices.end(), i) != walk_indices.end()
+            ) {
+                walks.push_back(
+                    format_double(walk_property[k], width - 2)
+                );
+                k += 1;
+            } else {
+                walks.push_back(" ");
+            }
+        }
+        print_quantity(file_extended_, walks, label);
+        print_quantity(file_, walks, label);
+        flush();
+    }
+
 };
 
 #endif // DebugNS_HPP
