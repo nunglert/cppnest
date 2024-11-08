@@ -75,7 +75,8 @@ public:
 void testStepsizeHandler() {
     // Initialize RNG and InteractionModel
     auto rng_engine = make_shared<RNG>(12345);
-    auto model = std::make_shared<JaglaModel>(0.0);
+    auto interaction_model = make_shared<JaglaModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
 
     // Create a StepsizeHandler with an adjustment factor of 2 (doubling/halving)
     int adjust_factor = 2;
@@ -410,8 +411,8 @@ void test_MCMCHandler() {
     [[maybe_unused]] auto old_cell = walker.cell;
     
     auto rng_engine = make_shared<RNG>();
-    auto model = std::make_shared<JaglaModel>(0.0);
-    model->eval_energy(walker);
+    auto interaction_model = make_shared<JaglaModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
 
     auto volume_step = std::make_shared<VolumeStepDriver>(
         model,
@@ -461,7 +462,9 @@ void test_MCMCHandler_OMP(int n_parallel) {
     [[maybe_unused]] auto old_cell = walker.cell;
     
     auto main_rng = RNG(0);
-    auto model = std::make_shared<JaglaModel>(0.0);
+    auto interaction_model = make_shared<JaglaModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
+    
     model->eval_energy(walker);
     vector<WalkerConfig> walkers;
 

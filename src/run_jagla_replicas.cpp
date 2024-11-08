@@ -9,7 +9,7 @@
 
 
 int main(int argc, char* argv[]) {
-    argparse::ArgumentParser program("NestedSampler Runner");
+    argparse::ArgumentParser program("ReplicaNestedSampler Runner");
     setupArgumentParser(program);
 
     try {
@@ -77,16 +77,21 @@ int main(int argc, char* argv[]) {
     int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     // int swap_pool_size = program.get<int>("--swap_pool_size");
     // int swap_interval = program.get<int>("--swap_interval");
-    
+
     // Initialize NestedSampler with parsed arguments
     try {
+        
+        auto interaction_model = make_shared<JaglaModel>();
+
         ReplicaNestedSampler sampler(
             debug,
             log_file,
             working_dir,
             rng_seed,
-            // n_replicas,
             n_iterations,
+
+            interaction_model,
+
             walklength,
             pressures,
             step_adjust_factor,

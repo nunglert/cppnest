@@ -39,7 +39,7 @@ int main(int argc, char* argv[]) {
     MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
 
     // Initialize argument parser
-    argparse::ArgumentParser program("NestedSampler Runner");
+    argparse::ArgumentParser program("ReplicaNestedSamplerMPI Runner");
     setupArgumentParser(program);
 
     try {
@@ -108,18 +108,40 @@ int main(int argc, char* argv[]) {
     int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     int swap_pool_size = program.get<int>("--swap_pool_size");
     int swap_interval = program.get<int>("--swap_interval");
+    std::string potential_model = program.get<std::string>("--potential_model");
     
-    // if (swap_pool_size < 0) {
-    //     swap_pool_size = n_walkers;
-    // }
     // Initialize NestedSampler with parsed arguments
     try {
+        
+        shared_ptr<InteractionModelBase> interaction_model;
+        if (potential_model == "Jagla") {
+            interaction_model = make_shared<JaglaModel>(
+                program.get<double>("--jagla_sigma"),
+                program.get<double>("--jagla_d_a"),
+                program.get<double>("--jagla_w_a"),
+                program.get<double>("--jagla_w_r"),
+                program.get<double>("--jagla_cutoff")
+            );
+        } else if (potential_model == "LJ") {
+            interaction_model = make_shared<LennardJonesModel>(
+                program.get<double>("--lj_epsilon"),
+                program.get<double>("--lj_sigma"),
+                program.get<double>("--lj_cutoff")
+            );
+        } else {
+            throw runtime_error("Unknown potential_model!");
+        }
+
+
         ReplicaNestedSamplerMPI sampler(
             debug,
             working_dir,
             log_file,
             rng_seed,
             n_iterations,
+
+            interaction_model,
+
             walklength,
             pressures,
             step_adjust_factor,
@@ -168,6 +190,7 @@ int main(int argc, char* argv[]) {
         );
 
         sampler.run_all();
+
     } catch (const std::exception& e) {
         // std::cerr << "Error running NestedSampler on rank " << mpi_rank << ": " << e.what() << std::endl;
         // std::cerr.flush();

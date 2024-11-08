@@ -123,6 +123,17 @@ cmake_minimum_required(VERSION 3.12)
 
     # include_directories(${CLERI_INCLUDE_DIRS})
 
+    # find_package(LAMMPS REQUIRED)
+    set(LAMMPS_DIR /home/nunglert/code/lammps-mace/lammps/build)
+    find_library(LAMMPS_LIB lammps PATHS ${LAMMPS_DIR} NO_DEFAULT_PATH REQUIRED)
+    include_directories(/home/nunglert/code/lammps-mace/lammps/src)
+
+    # if(LAMMPS_LIB)
+    #     message(STATUS "Found LAMMPS library: ${LAMMPS_LIB}")
+    # else()
+    #     message(FATAL_ERROR "LAMMPS library not found in ${LAMMPS_DIR}. Please check the path and try again.")
+    # endif()
+
     find_package(PythonLibs REQUIRED)
     include_directories(${PYTHON_INCLUDE_DIRS})
     execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)

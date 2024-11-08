@@ -138,11 +138,11 @@ public:
 class SweepStepDriver : public StepDriverBase {
 private:
     int n_atoms;
-    shared_ptr<InteractionModelBase> model;
+    shared_ptr<LikelihoodModel> model;
 
 public:
     SweepStepDriver(
-        shared_ptr<InteractionModelBase> model,
+        shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
@@ -209,11 +209,11 @@ private:
     bool MC_cell_flat_V_prior;
     double min_volume_per_atom;
     double max_volume_per_atom;
-    shared_ptr<InteractionModelBase> model;
+    shared_ptr<LikelihoodModel> model;
 
 public:
     VolumeStepDriver(
-        shared_ptr<InteractionModelBase> model,
+        shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
@@ -304,12 +304,12 @@ public:
 
 class StretchStepDriver : public StepDriverBase {
 private:
-    shared_ptr<InteractionModelBase> model;
+    shared_ptr<LikelihoodModel> model;
     double cell_min_aspect_ratio;
 
 public:
     StretchStepDriver(
-        shared_ptr<InteractionModelBase> model,
+        shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
@@ -397,12 +397,12 @@ public:
 
 class ShearStepDriver : public StepDriverBase {
 private:
-    shared_ptr<InteractionModelBase> model;
+    shared_ptr<LikelihoodModel> model;
     double cell_min_aspect_ratio;
 
 public:
     ShearStepDriver(
-        shared_ptr<InteractionModelBase> model,
+        shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,

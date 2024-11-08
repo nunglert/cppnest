@@ -34,6 +34,9 @@ public:
         string working_dir,
         int rng_seed,
         int max_iterations,
+
+        shared_ptr<InteractionModelBase> interaction_model,
+
         int walklength,
         vector<double> pressures,
         double step_adjust_factor,
@@ -132,6 +135,9 @@ public:
                 walker_file,
                 energies_file,
                 debug_file,
+
+                interaction_model,
+
                 walklength,
                 pressure,
                 step_adjust_factor,
@@ -237,9 +243,6 @@ private:
 
 
 
-
-
-
 class ReplicaNestedSamplerMPI {
 
 public:
@@ -267,6 +270,9 @@ public:
         string log_file,
         int rng_seed,
         int max_iterations,
+
+        shared_ptr<InteractionModelBase> model,
+
         int walklength,
         vector<double> pressures,
         double step_adjust_factor,
@@ -390,6 +396,8 @@ public:
             energies_file,
             debug_file,
 
+            model,
+
             walklength,
             pressure,
             step_adjust_factor,
@@ -461,7 +469,7 @@ public:
                 *out << "iteration time: " << iteration_time << " seconds" << newline;
             }
 
-            if (i_ns_step % swap_interval == 0) {
+            if (i_ns_step % swap_interval == 0 && num_exchange_cycles > 0) {
 
                 // Collect all walkers in root process
                 auto communication_start = std::chrono::high_resolution_clock::now();
@@ -489,9 +497,7 @@ public:
 
                 // Perform replica exchange on the root process
                 if (mpi_rank_ == 0) {
-                    if (num_exchange_cycles > 0) {
-                        exchange_handler->doPressureSwapStep(global_walker_pools, all_Emax);
-                    }
+                    exchange_handler->doPressureSwapStep(global_walker_pools, all_Emax);
                 }
 
                 // Redistribute all walkers

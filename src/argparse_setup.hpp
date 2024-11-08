@@ -73,6 +73,11 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .help("Pressures (comma-separated)")
         .default_value(std::string("0.0,1.0,2.0,3.0,4.0"));
 
+    program.add_argument("--pressure")
+        .help("Pressure for JaglaModel")
+        .default_value(1.0)
+        .scan<'g', double>();
+
     program.add_argument("--step_adjust_factor")
         .help("Step size adjustment factor")
         .default_value(1.5)
@@ -281,6 +286,53 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .help("Perform swaps every swap_intervalth iteration")
         .default_value(-1)
         .scan<'i', int>();
+
+    program.add_argument("--potential_model")
+        .help("Type of potential used. Currently available: Jagla, LJ")
+        .default_value("Jagla");
+
+    // Define arguments for Lennard-Jones parameters with default values
+    program.add_argument("--lj_epsilon")
+        .help("Lennard-Jones epsilon parameter")
+        .default_value(1.0)
+        .scan<'g', double>();  // 'g' for general floating point, double precision
+
+    program.add_argument("--lj_sigma")
+        .help("Lennard-Jones sigma parameter")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--lj_cutoff")
+        .help("Lennard-Jones cutoff distance")
+        .default_value(3.0)
+        .scan<'g', double>();
+
+    // Define arguments for Jagla potential parameters with default values
+    program.add_argument("--jagla_sigma")
+        .help("Jagla potential sigma parameter")
+        .default_value(1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--jagla_d_a")
+        .help("Jagla potential d/a parameter")
+        .default_value(1.72)
+        .scan<'g', double>();
+
+    program.add_argument("--jagla_w_a")
+        .help("Jagla potential attractive well depth (w_a)")
+        .default_value(-1.0)
+        .scan<'g', double>();
+
+    program.add_argument("--jagla_w_r")
+        .help("Jagla potential repulsive width (w_r)")
+        .default_value(3.5)
+        .scan<'g', double>();
+
+    program.add_argument("--jagla_cutoff")
+        .help("Jagla potential cutoff distance")
+        .default_value(3.0)
+        .scan<'g', double>();
+
 }
 
 #endif // ARGPARSE_SETUP_HPP

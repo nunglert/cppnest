@@ -26,8 +26,7 @@ const Eigen::DiagonalMatrix<double, 3> positions(2., 1., 1.);
 // Mock Interaction Model for Testing
 class MockInteractionModel : public InteractionModelBase {
 public:
-    MockInteractionModel(double initial_value)
-        : InteractionModelBase(initial_value) {}
+    MockInteractionModel() {}
 
     double eval_potential_energy(const WalkerConfig& walker) const override {
         // Mock energy evaluation: set energy based on cell determinant
@@ -41,7 +40,9 @@ void testStretchStepDriver() {
     // Setup
     auto rng_engine = make_shared<RNG>(12345);
     double test_pressure = 0.0;
-    auto model = std::make_shared<MockInteractionModel>(test_pressure);
+    auto interaction_model = std::make_shared<MockInteractionModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, test_pressure, "NPT");
+
     double step_size = 0.1;
     double step_size_max = 0.5;
     double min_rate = 0.1;
@@ -82,7 +83,9 @@ void testShearStepDriver() {
     // Setup
     auto rng_engine = make_shared<RNG>(12345);
     double test_pressure = 0.0;
-    auto model = std::make_shared<MockInteractionModel>(test_pressure);
+    auto interaction_model = std::make_shared<MockInteractionModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, test_pressure, "NPT");
+
     double step_size = 0.1;
     double step_size_max = 0.5;
     double min_rate = 0.1;
@@ -127,7 +130,8 @@ void test_volume_step() {
     [[maybe_unused]] auto old_cell = walker.cell;
     
     auto rng_engine = make_shared<RNG>(12345);
-    auto model = make_shared<JaglaModel>(0.0);
+    auto interaction_model = make_shared<JaglaModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
 
     VolumeStepDriver volume_step(
         model,
@@ -172,7 +176,8 @@ void test_atom_sweep_step() {
     [[maybe_unused]] auto old_cell = walker.cell;
     
     auto rng_engine = make_shared<RNG>(12345);
-    auto model = make_shared<JaglaModel>(0.0);
+    auto interaction_model = make_shared<JaglaModel>();
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
 
     SweepStepDriver step(
         model,

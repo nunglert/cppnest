@@ -111,6 +111,11 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_MPIHandler COMMAND test_MPIHandler)
     target_link_libraries(test_MPIHandler  ${MPI_LIBRARIES})
     
+
+    # add_executable(test_lammps test_lammps.cpp)
+    # add_test(NAME test_lammps COMMAND test_lammps)
+    # target_link_libraries(test_lammps  ${MPI_LIBRARIES} ${LAMMPS_LIB})
+    
     # add_executable(testB Vector.testB.cpp)
     # target_link_libraries(testB Vector)
     # add_test(NAME testB COMMAND testB)

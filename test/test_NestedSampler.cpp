@@ -186,6 +186,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     std::string walker_file = "ns_test.walkers";
     std::string energies_file = "ns_test.energies";
     std::string debug_file = "ns_test.debug";
+
     int walklength = 100;
     double pressure = 1.0;
     double step_adjust_factor = 1.5;
@@ -232,6 +233,8 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     int traj_interval = 5;
     int snapshot_interval = 20;
 
+    auto model = make_shared<JaglaModel>(pressure);
+
     // Initialize the sampler
     NestedSampler sampler(
         false,
@@ -241,6 +244,9 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         walker_file,
         energies_file,
         debug_file,
+
+        model,
+
         walklength,
         pressure,
         step_adjust_factor,

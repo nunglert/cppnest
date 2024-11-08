@@ -63,7 +63,7 @@ public:
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
     std::shared_ptr<RNG> rng_;                   // Random number generator
-    std::shared_ptr<JaglaModel> jagla_model_;   // Interaction model (JaglaModel)
+    std::shared_ptr<LikelihoodModel> model_;   // Interaction model (JaglaModel)
     // std::vector<MCMCHandler> mcmc_handlers_;
     // std::vector<StepsizeHandler> ss_handlers_;
     std::vector<RandomWalkHandler> handlers_;
@@ -103,6 +103,8 @@ public:
         const string& walker_file, 
         const string& energies_file, 
         const string& debug_file, 
+
+        std::shared_ptr<InteractionModelBase> interaction_model,
         
         int walklength,                     
         double pressure,                    
@@ -171,8 +173,13 @@ public:
         )
     ),
     rng_(std::make_shared<RNG>(rng_seed)),
-    jagla_model_(std::make_shared<JaglaModel>(pressure)),
-    // stepsize_handler_(out, *rng_, step_adjust_factor, n_samples_per_move_type),
+    model_(
+        std::make_shared<LikelihoodModel>(
+            interaction_model,
+            pressure,
+            "NPT"
+        )
+    ),
     walker_initializer_(*rng_, max_volume_per_atom, min_distance),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
@@ -258,11 +265,11 @@ public:
                 n_samples_per_move_type
             );
 
-            auto jagla = make_shared<JaglaModel>(pressure);
+            // auto jagla = make_shared<JaglaModel>(pressure);
 
             if (sweep_ncalls > 0) {
                 auto sweep_step = std::make_shared<SweepStepDriver>(
-                    jagla,
+                    model_,
                     sweep_ncalls,
                     sweep_step_size,
                     sweep_step_size_max,
@@ -277,7 +284,7 @@ public:
 
             if (volume_ncalls > 0) {
                 auto volume_step = std::make_shared<VolumeStepDriver>(
-                    jagla,
+                    model_,
                     volume_ncalls,
                     volume_step_size,
                     volume_step_size_max,
@@ -294,7 +301,7 @@ public:
 
             if (stretch_ncalls > 0) {
                 auto stretch_step = std::make_shared<StretchStepDriver>(
-                    jagla,
+                    model_,
                     stretch_ncalls,
                     stretch_step_size,
                     stretch_step_size_max,
@@ -309,7 +316,7 @@ public:
 
             if (shear_ncalls > 0) {
                 auto shear_step = std::make_shared<ShearStepDriver>(
-                    jagla,
+                    model_,
                     shear_ncalls,
                     shear_step_size,
                     shear_step_size_max,
@@ -360,9 +367,7 @@ public:
           structure_output_(std::move(other.structure_output_)),
           energies_output_(std::move(other.energies_output_)),
           rng_(std::move(other.rng_)),
-          jagla_model_(std::move(other.jagla_model_)),
-        //   handlers_(std::move(other.handlers_)),
-        //   stepsize_handler_(std::move(other.stepsize_handler_)),
+          model_(std::move(other.model_)),
           walker_initializer_(std::move(other.walker_initializer_)),
           walkers_(std::move(other.walkers_)),
           walker_energies_(std::move(other.walker_energies_)),
@@ -397,9 +402,7 @@ public:
             structure_output_ = std::move(other.structure_output_);
             energies_output_ = std::move(other.energies_output_);
             rng_ = std::move(other.rng_);
-            jagla_model_ = std::move(other.jagla_model_);
-            // handlers_ = std::move(other.handlers_);
-            // stepsize_handler_ = std::move(other.stepsize_handler_);
+            model_ = std::move(other.model_);
             walker_initializer_ = std::move(other.walker_initializer_);
             walkers_ = std::move(other.walkers_);
             walker_energies_ = std::move(other.walker_energies_);
@@ -431,7 +434,7 @@ public:
         // Initialize random walkers
         for (int i = 0; i < n_walkers; ++i) {
             auto walker = walker_initializer_.generate_walker(n_atoms);
-            jagla_model_->eval_energy(walker);
+            model_->eval_energy(walker);
             if (isinf(walker.energy)) {
                 structure_output_->saveWalkerConfig(walker, "failed_init.txt");
                 throw runtime_error("Inf energy in initialization!");

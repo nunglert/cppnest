@@ -7,12 +7,17 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
     // Run the parallel simulations
     std::vector<double> pressures(num_samplers, 0.1);
 
+    auto interaction_model = make_shared<JaglaModel>();
+
     ReplicaNestedSampler parallel_sampler(
         false, // debug
         "",  // log_file
         ".", // working_dir
         0, // seed
         max_iterations,
+
+        interaction_model,
+
         500,     // Walk length (example value)
         pressures,     // Base pressure (example value)
         1.5,     // Step size adjustment factor (example value)
