@@ -33,7 +33,7 @@ cmake_minimum_required(VERSION 3.12)
 
     add_library(MPIHandler INTERFACE)
     target_include_directories(MPIHandler INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
-    target_link_libraries(MPIHandler INTERFACE  ${MPI_LIBRARIES})
+    target_link_libraries(MPIHandler INTERFACE ${MPI_LIBRARIES})
 
     # add_library(ReplicaNestedSamplerMPI SHARED ReplicaNestedSamplerMPI.hpp)  # Use STATIC or SHARED
     # target_include_directories(ReplicaNestedSamplerMPI PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -72,6 +72,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(ReplicaExchange INTERFACE)
     target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
     
+    add_library(Analyse INTERFACE)
+    target_include_directories(Analyse INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}) 
+    
 
     # executables
     add_executable(run_jagla run_jagla.cpp)
@@ -84,6 +87,11 @@ cmake_minimum_required(VERSION 3.12)
 
     add_executable(run_jagla_replicas_MPI run_jagla_replicas_MPI.cpp)
     target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+
+    add_executable(run_analyse run_analyse.cpp)
+    add_test(NAME run_analyse COMMAND run_analyse)
+    target_link_libraries(run_analyse ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+    target_compile_options(run_analyse PUBLIC ${OpenMP_CXX_FLAGS})
 
 # tests
 

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.12)
 
+
 # libraries
     
     # add_library(Vector SHARED)
@@ -7,8 +8,8 @@ cmake_minimum_required(VERSION 3.12)
     # target_sources(Vector PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Vector.hpp)
 
 # tests
-    find_package(PythonLibs REQUIRED)
-    include_directories(${PYTHON_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/src)
+    # find_package(PythonLibs REQUIRED)
+    # include_directories(${PYTHON_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/src)
 
     # add_executable(testA testA.cpp)
     # target_link_libraries(testA NestedSampling)
@@ -110,7 +111,10 @@ cmake_minimum_required(VERSION 3.12)
     add_executable(test_MPIHandler test_MPIHandler.cpp)
     add_test(NAME test_MPIHandler COMMAND test_MPIHandler)
     target_link_libraries(test_MPIHandler  ${MPI_LIBRARIES})
-    
+
+    add_executable(test_Analyse test_Analyse.cpp)
+    add_test(NAME test_Analyse COMMAND test_Analyse)
+    target_link_libraries(test_Analyse  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
 
     # add_executable(test_lammps test_lammps.cpp)
     # add_test(NAME test_lammps COMMAND test_lammps)

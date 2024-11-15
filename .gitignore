@@ -51,4 +51,5 @@ _deps
 *.app
 
 dump
+test/data/dump
 experiments

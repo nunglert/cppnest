@@ -75,6 +75,7 @@ cmake_minimum_required(VERSION 3.12)
     enable_testing()
 
 # including targets
+    include_directories(${CMAKE_SOURCE_DIR}/src)
     # add_compile_options(
     #     $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
     #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
@@ -104,6 +105,7 @@ cmake_minimum_required(VERSION 3.12)
     # include_directories(${CLERI_INCLUDE_DIRS})
     # Find the include directory for Valgrind
     # find_path(VALGRIND_INCLUDE_DIR NAMES valgrind/valgrind.h HINTS /opt/ohpc/pub/utils/valgrind/3.15.0/include)
+
     include_directories(/opt/ohpc/pub/utils/valgrind/3.15.0/include)
     # find_library(VALGRIND_LIBRARY NAMES valgrind HINTS /opt/ohpc/pub/utils/valgrind/3.15.0/lib)
     # if (VALGRIND_INCLUDE_DIR AND VALGRIND_LIBRARY)
@@ -113,10 +115,10 @@ cmake_minimum_required(VERSION 3.12)
     # else()
     #     message(FATAL_ERROR "Could not find Valgrind")
     # endif()
-
+    
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
-    include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
+    # include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
     
     include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
     include_directories(/usr/include)
@@ -134,16 +136,27 @@ cmake_minimum_required(VERSION 3.12)
     #     message(FATAL_ERROR "LAMMPS library not found in ${LAMMPS_DIR}. Please check the path and try again.")
     # endif()
 
-    find_package(PythonLibs REQUIRED)
-    include_directories(${PYTHON_INCLUDE_DIRS})
-    execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
-    include_directories(${NUMPY_INCLUDE_DIR})
+    # find_package(PythonLibs REQUIRED)
+    # include_directories(${PYTHON_INCLUDE_DIRS})
+    # execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+    # include_directories(${NUMPY_INCLUDE_DIR})
+
+    
+    # execute_process(COMMAND python3 -c "import pybind11; print(pybind11.get_include())" OUTPUT_VARIABLE PYBIND_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+    # include_directories(${PYBIND_INCLUDE_DIR})
 
     # find_package(fmt REQUIRED)
 
     add_subdirectory(src)
     add_subdirectory(experiments)
     add_subdirectory(test)
+    # add_subdirectory(python/bindings)
+
+# wrap library for use in different languages
+    option(BUILD_PYTHON "Build python module" ON)
+    if(BUILD_PYTHON)
+        add_subdirectory(python/bindings)
+    endif()
 
 # build documentation (requires doxygen)
 
@@ -154,4 +167,4 @@ cmake_minimum_required(VERSION 3.12)
 
 # Debug in Release mode
 
-    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")
+    # set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")
