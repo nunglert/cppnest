@@ -165,6 +165,8 @@ cmake_minimum_required(VERSION 3.12)
         add_subdirectory(doxygen)
     endif()
 
+    
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-error=maybe-uninitialized")
 # Debug in Release mode
-
+    
     # set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")

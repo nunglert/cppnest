@@ -20,16 +20,6 @@ public:
 
     InteractionModelBase() {}
     
-    // void eval_energy(WalkerConfig &walker) {
-    //     double energy = 0;
-    //     if (pressure > 0) {
-    //         walker.volume = get_volume(walker.cell);
-    //         energy += pressure * walker.volume;
-    //     }
-    //     energy += eval_potential_energy(walker);
-    //     walker.energy = energy;
-    // }
-
     virtual tuple<int, double> move_atom_1(
         Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell, 

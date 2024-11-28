@@ -53,3 +53,5 @@ _deps
 dump
 test/data/dump
 experiments
+
+__pycache__

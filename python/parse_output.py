@@ -154,7 +154,7 @@ def parse_configurations(
 def read_head_arguments(file_path: Union[Path, str]) -> Dict[str, str]:
     arguments = {}
     with open(file_path, 'r') as file:
-        next(file)
+        next(file) # skip first line
         for line in file:
             # Split line by whitespace to extract key-value pairs
             if ' ' in line:

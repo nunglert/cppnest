@@ -75,6 +75,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(Analyse INTERFACE)
     target_include_directories(Analyse INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}) 
     
+    add_library(LammpsWrapper INTERFACE)
+    target_include_directories(LammpsWrapper INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} ${MPI_LIBRARIES} ${LAMMPS_LIB}) 
+    
 
     # executables
     add_executable(run_jagla run_jagla.cpp)

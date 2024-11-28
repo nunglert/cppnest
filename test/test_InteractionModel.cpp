@@ -77,11 +77,11 @@ void test_LJ_eval_energy() {
     );
 
     Eigen::MatrixXd pos(4, 3); 
-        pos << 1, 0, 1,
-            2, 1, 1,
-            2, 0, 2,
-            3, 0, 3;
-        pos *= 2;
+    pos << 1, 0, 1,
+        2, 1, 1,
+        2, 0, 2,
+        3, 0, 3;
+    pos *= 2;
 
     // 
     {

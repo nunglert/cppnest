@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.gridspec import GridSpec
 import re
 from pathlib import Path
 import ase.io
@@ -10,6 +11,8 @@ from ase import Atoms
 from sympy import EX
 
 from parse_output import parse_configurations
+from utils import grep
+from jaxnest.postprocess import helpers
 
 def plot_energy(efile, ax=None, every=100, skiprows=1000):
     if ax is None:
@@ -128,8 +131,6 @@ def extract_nonzero_one_off_diagonal(matrix):
 
 
 def plot_swap_accs(filename, every=100, ax=None):
-    if ax is None:
-        fig, ax = plt.subplots()
 
     iteration_times, communication_times, matrices = parse_transition_matrices(filename)
 
@@ -137,9 +138,16 @@ def plot_swap_accs(filename, every=100, ax=None):
 
 
     d = transition_probs.copy()[::every].T
+    n_runs = d.shape[0]
     x = np.arange(d.shape[1])
-    for i in range(7):
-        ax.plot(x, d[i] + i * 0.3 * 100) # rates in percent!
+
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(4, n_runs * 0.5))
+
+    for i in range(n_runs - 1):
+        offset = i * 0.6 * 100
+        ax.axhline(offset, lw=0.5, alpha=0.5, c="black")
+        ax.plot(x, d[i] + offset) # rates in percent!
 
 
 if __name__=="__main__":
@@ -158,6 +166,7 @@ if __name__=="__main__":
         default=None,
         help="Plot NS summary for a set of NS runs providing their home directory",
     )
+    parser.add_argument("--do_swaps", action='store_true')
     args = parser.parse_args()
 
 
@@ -188,10 +197,23 @@ if __name__=="__main__":
         output_path = calcpath / "output_data"
 
 
-        fig, axs = plt.subplots(3,8, figsize=(4 * 8, 10))
+        indices = []
+        for epath in helpers.grep(output_path, "\.(\d+)\.energies"):
+            indices.append(int(re.search("\.(\d+)\.", epath).groups()[0]))
+        n_runs = len(indices)
+
+        fig, axs = plt.subplots(3, n_runs, figsize=(4 * n_runs, 10))
+        # fig = plt.figure(layout="constrained", figsize=(16, 16))
+        # gs = GridSpec(
+        #     # 7, 3, figure=fig, height_ratios=(1, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0)
+        #     4,
+        #     4,
+        #     figure=fig,
+        #     height_ratios=(1, 1.0, 1.0, 1.0),
+        # )
 
         final_atoms = []
-        for idx in range(8):
+        for idx in range(n_runs):
             efile = output_path / f"ns.{idx}.energies"
             ofile = output_path / f"ns.{idx}.out"
             tfile = output_path / f"ns.{idx}.traj"
@@ -206,10 +228,11 @@ if __name__=="__main__":
         ase.io.write(calcpath / "final_atoms.extxyz", final_atoms)
         fig.tight_layout()
         plt.savefig(calcpath / "run_monitor.pdf", bbox_inches="tight", dpi=300)
-
-        fig, ax = plt.subplots(figsize=(5,4))
-        plot_swap_accs(calcpath / "replica_exchange.log", every=100, ax=ax)
-        plt.savefig(calcpath / "replica_exchange_accs.pdf", bbox_inches="tight", dpi=300)
+        
+        if args.do_swaps:
+            fig, ax = plt.subplots(figsize=(5, n_runs * 0.75))
+            plot_swap_accs(calcpath / "replica_exchange.log", every=10, ax=ax)
+            plt.savefig(calcpath / "replica_exchange_accs.pdf", bbox_inches="tight", dpi=300)
         
 
     else:

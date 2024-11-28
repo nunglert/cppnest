@@ -116,9 +116,9 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_Analyse COMMAND test_Analyse)
     target_link_libraries(test_Analyse  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
 
-    # add_executable(test_lammps test_lammps.cpp)
-    # add_test(NAME test_lammps COMMAND test_lammps)
-    # target_link_libraries(test_lammps  ${MPI_LIBRARIES} ${LAMMPS_LIB})
+    add_executable(test_LammpsWrapper test_LammpsWrapper.cpp)
+    add_test(NAME test_LammpsWrapper COMMAND test_LammpsWrapper)
+    target_link_libraries(test_LammpsWrapper  ${MPI_LIBRARIES} ${LAMMPS_LIB})
     
     # add_executable(testB Vector.testB.cpp)
     # target_link_libraries(testB Vector)
