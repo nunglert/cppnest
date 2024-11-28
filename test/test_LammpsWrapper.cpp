@@ -10,6 +10,7 @@ void test_LAMMPSWrapper(MPI_Comm comm) {
     // Initialize the wrapper with a potential file
     std::string potential_config = 
         "pair_style lj/cut 3.0\n"
+        "pair_modify shift yes\n"
         "pair_coeff 1 1 1.0 1.0 3.0";
     
     LAMMPSWrapper lmp_wrapper(
@@ -31,6 +32,7 @@ void test_LAMMPSWrapper(MPI_Comm comm) {
     // Set up LAMMPS simulation
     auto energy = lmp_wrapper.evaluate_energy(positions, cell, masses);
     std::cout << "Energy:\n" << energy << std::endl;
+    energy = lmp_wrapper.evaluate_energy(positions, cell, masses);
     
     auto forces = lmp_wrapper._evaluate_forces();
     std::cout << "Forces:\n" << forces << std::endl;

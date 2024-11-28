@@ -1,3 +1,6 @@
+#ifndef LammpsWrapper_HPP
+#define LammpsWrapper_HPP
+
 #include "lammps.h"
 #include "input.h"
 #include "atom.h"
@@ -83,14 +86,51 @@ void wrap_positions(Eigen::MatrixXd &positions, const Eigen::Matrix3d &cell) {
 
 
 class LAMMPSWrapper {
+private:
+    LAMMPS *lmp;
+    MPI_Comm lmp_comm;  // Store communicator for potential reuse
+    std::string potential_str;
+    bool is_file;
+
 public:
     LAMMPSWrapper(
         const std::string &potential_str, 
         MPI_Comm comm = MPI_COMM_WORLD,
         bool is_file = true
-    )
+    ) {
+        initialize(potential_str, comm, is_file);
+    }
+
+    // Copy constructor with color parameter
+    LAMMPSWrapper(const LAMMPSWrapper &other, int color) {
+        int rank;
+        MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+
+        // Create a new communicator with the provided color
+        MPI_Comm new_comm;
+        MPI_Comm_split(other.lmp_comm, color, rank, &new_comm);
+
+        // Initialize LAMMPS with the new communicator
+        initialize(other.potential_str, new_comm, other.is_file);
+
+        // Free the new communicator
+        MPI_Comm_free(&new_comm);
+    }
+
+    ~LAMMPSWrapper()
     {
-        const char *lmpargv[] = {"liblammps", "-log", "none"};
+        delete lmp;
+    }
+
+    void initialize(const std::string &potential, MPI_Comm comm, bool is_file) {
+        lmp_comm = comm;
+        potential_str = potential;
+        is_file = is_file;
+
+        const char *lmpargv[] = {
+            "liblammps", "-log", "none", 
+            "-echo", "log", "-log", "none", "-screen", "none", "-nocite" 
+        };
         int lmpargc = sizeof(lmpargv) / sizeof(const char *);
         lmp = new LAMMPS(lmpargc, (char **)lmpargv, comm);
 
@@ -98,17 +138,9 @@ public:
         lmp->input->one("atom_style atomic");
         lmp->input->one("dimension 3");
         lmp->input->one("boundary p p p");
-        // Define triclinic box
-        std::ostringstream triclinic_cmd;
-        triclinic_cmd << "region box prism "
-                      << 0. << " " << 10. << " "
-                      << 0. << " " << 10. << " "
-                      << 0. << " " << 10. << " "
-                      << 0. << " " << 0. << " " << 0.;
-        lmp->input->one(triclinic_cmd.str().c_str());
+        lmp->input->one("region box prism 0 10 0 10 0 10 0 0 0");
         lmp->input->one("create_box 1 box");
 
-        // Load the potential configuration from a file
         if (is_file) {
             lmp->input->file(potential_str.c_str());
         } else {
@@ -116,11 +148,6 @@ public:
         }
 
         lmp->input->one("variable pe equal pe");
-    }
-
-    ~LAMMPSWrapper()
-    {
-        delete lmp;
     }
 
     void load_potential_from_string(const std::string &potential_str) {
@@ -156,6 +183,9 @@ public:
         set_cell(lower_triangular_cell);
         set_positions(transformed_positions);
         set_masses(masses);
+
+        // seems to be required to 'tolly'
+        lmp->input->one("run 0");
 
          // Add dump command to save the structure
         // std::ostringstream dump_cmd;
@@ -240,6 +270,7 @@ public:
         if (energy == nullptr) {
             throw std::runtime_error("Failed to extract potential energy.");
         }
+        lmp->input->one("uncompute pe");
         return *energy;
     }
 
@@ -270,6 +301,6 @@ public:
         return forces;
     }
 
-private:
-    LAMMPS *lmp;
 };
+
+#endif // LammpsWrapper_HPP

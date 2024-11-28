@@ -9,6 +9,7 @@
 #include <random>
 #include <algorithm>
 #include "StructureUtils.hpp"
+#include "LammpsWrapper.hpp"
 
 using namespace std;
 
@@ -320,6 +321,40 @@ public:
 
 };
 
+
+class LennardJonesModelLAMMPS : public InteractionModelBase {
+public:
+
+    unique_ptr<LAMMPSWrapper> pot;
+
+    // Constructor
+    LennardJonesModelLAMMPS(
+        double epsilon = 1.0, 
+        double sigma = 1.0, 
+        double cutoff = 3.0,
+        MPI_Comm comm = MPI_COMM_WORLD
+    ) 
+    {
+        std::ostringstream potential_str;
+        potential_str   << "pair_style lj/cut 3.0\n"
+                        << "pair_modify shift yes\n"
+                        << "pair_coeff 1 1 " << epsilon << " " << sigma << " " << cutoff;
+        pot = make_unique<LAMMPSWrapper>(potential_str.str(), comm, false);
+    }
+
+    double eval_potential_energy(const WalkerConfig &walker) const override {
+        return get_potential_energy(walker.positions, walker.cell);
+    }
+
+private:
+    double get_potential_energy(const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell) const {
+        std::vector<double> masses(1, 1.);
+        return pot->evaluate_energy(pos, cell, masses);
+    }
+
+    
+
+};
 
 class LennardJonesModel : public InteractionModelBase {
 public:

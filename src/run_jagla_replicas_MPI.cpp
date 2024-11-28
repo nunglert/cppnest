@@ -128,6 +128,12 @@ int main(int argc, char* argv[]) {
                 program.get<double>("--lj_sigma"),
                 program.get<double>("--lj_cutoff")
             );
+        } else if (potential_model == "LAMMPS") {
+            interaction_model = make_shared<LennardJonesModelLAMMPS>(
+                program.get<double>("--lj_epsilon"),
+                program.get<double>("--lj_sigma"),
+                program.get<double>("--lj_cutoff")
+            );
         } else {
             throw runtime_error("Unknown potential_model!");
         }
