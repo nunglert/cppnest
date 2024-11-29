@@ -80,7 +80,11 @@ public:
         int traj_interval,
         int snapshot_interval,
 
-        int num_exchange_cycles
+        int num_exchange_cycles,
+        int swap_pool_size,
+        int swap_interval,
+
+        std::string potential_model
     ) 
         :
         working_dir(working_dir),
@@ -180,7 +184,9 @@ public:
                 adjust_stepsize_interval,
                 monitor_accrates_interval,
                 traj_interval,
-                snapshot_interval
+                snapshot_interval,
+
+                potential_model
             );
         }
 
@@ -320,7 +326,9 @@ public:
 
         int num_exchange_cycles,
         int swap_pool_size,
-        int swap_interval
+        int swap_interval,
+
+        std::string potential_model
     ) 
         : 
         working_dir_(working_dir),
@@ -440,7 +448,10 @@ public:
             adjust_stepsize_interval,
             monitor_accrates_interval,
             traj_interval,
-            snapshot_interval
+            snapshot_interval,
+
+            potential_model,
+            mpi_rank_
         );
         *out << "Initialized NestedSampler index " << i << newline; 
 

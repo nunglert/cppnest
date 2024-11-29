@@ -90,15 +90,17 @@ private:
     LAMMPS *lmp;
     MPI_Comm lmp_comm;  // Store communicator for potential reuse
     std::string potential_str;
+    int n_threads;
     bool is_file;
 
 public:
     LAMMPSWrapper(
         const std::string &potential_str, 
+        int n_threads,
         MPI_Comm comm = MPI_COMM_WORLD,
         bool is_file = true
     ) {
-        initialize(potential_str, comm, is_file);
+        initialize(potential_str, comm, n_threads, is_file);
     }
 
     // Copy constructor with color parameter
@@ -111,29 +113,41 @@ public:
         MPI_Comm_split(other.lmp_comm, color, rank, &new_comm);
 
         // Initialize LAMMPS with the new communicator
-        initialize(other.potential_str, new_comm, other.is_file);
+        initialize(other.potential_str, new_comm, n_threads, other.is_file);
 
         // Free the new communicator
-        MPI_Comm_free(&new_comm);
+        // MPI_Comm_free(&new_comm);
     }
 
     ~LAMMPSWrapper()
     {
-        delete lmp;
+        if (lmp) {
+            delete lmp;  // Ensures LAMMPS internal cleanup
+            lmp = nullptr;
+        }
+        if (lmp_comm != MPI_COMM_WORLD && lmp_comm != MPI_COMM_NULL) {
+            MPI_Comm_free(&lmp_comm);  // Release MPI communicator
+        }
     }
 
-    void initialize(const std::string &potential, MPI_Comm comm, bool is_file) {
+    // void initialize(const std::string &potential, MPI_Comm comm, bool is_file) {
+    void initialize(const std::string &potential, MPI_Comm comm, int n_threads, bool is_file) {
         lmp_comm = comm;
         potential_str = potential;
         is_file = is_file;
 
         const char *lmpargv[] = {
-            "liblammps", "-log", "none", 
-            "-echo", "log", "-log", "none", "-screen", "none", "-nocite" 
+            "liblammps", "-log", "none" 
+            // , "-echo", "log", "-log", "none", "-screen", "none", "-nocite" 
         };
         int lmpargc = sizeof(lmpargv) / sizeof(const char *);
-        lmp = new LAMMPS(lmpargc, (char **)lmpargv, comm);
+        lmp = new LAMMPS(lmpargc, (char **)lmpargv, MPI_COMM_SELF);
 
+        // lmp->input->one("package omp 4");
+        std::ostringstream omp_cmd;
+        omp_cmd << "package omp " << 0;
+        lmp->input->one(omp_cmd.str().c_str());
+        
         lmp->input->one("units metal");
         lmp->input->one("atom_style atomic");
         lmp->input->one("dimension 3");
@@ -188,15 +202,15 @@ public:
         lmp->input->one("run 0");
 
          // Add dump command to save the structure
-        // std::ostringstream dump_cmd;
-        // dump_cmd << "dump mydump all custom 1 " << "after.dump" << " id type x y z";
-        // lmp->input->one(dump_cmd.str().c_str());
+        std::ostringstream dump_cmd;
+        dump_cmd << "dump mydump all custom 1 " << "after.dump" << " id type x y z";
+        lmp->input->one(dump_cmd.str().c_str());
 
-        // // Dump structure immediately
-        // lmp->input->one("run 0");
+        // Dump structure immediately
+        lmp->input->one("run 0");
 
-        // // Remove dump to clean up
-        // lmp->input->one("undump mydump");
+        // Remove dump to clean up
+        lmp->input->one("undump mydump");
     }
 
     void set_cell(const Eigen::Matrix3d &cell) {
@@ -262,7 +276,7 @@ public:
         return positions;
     }
 
-    double _evaluate_energy()
+    double _evaluate_energy() 
     {
         lmp->input->one("compute pe all pe");
         // lmp->input->one("run 0");
@@ -281,6 +295,13 @@ public:
     ) {
         setup(positions, cell, masses);
         return _evaluate_energy();
+        // double energy = 0.0;
+        // #pragma omp critical
+        // {
+        //     setup(positions, cell, masses);
+        //     energy = _evaluate_energy();
+        // }
+        // return energy;
     }
 
     Eigen::MatrixXd _evaluate_forces()

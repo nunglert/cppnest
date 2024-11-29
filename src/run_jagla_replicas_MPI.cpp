@@ -133,6 +133,7 @@ int main(int argc, char* argv[]) {
                 program.get<double>("--lj_epsilon"),
                 program.get<double>("--lj_sigma"),
                 program.get<double>("--lj_cutoff")
+                // MPI_COMM_NULL
             );
         } else {
             throw runtime_error("Unknown potential_model!");
@@ -192,7 +193,9 @@ int main(int argc, char* argv[]) {
 
             num_exchange_cycles,
             swap_pool_size,
-            swap_interval
+            swap_interval,
+
+            potential_model
         );
 
         sampler.run_all();

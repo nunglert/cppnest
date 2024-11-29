@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.12)
 # define project metadata
 
     project(TOY_NESTED_SAMPLING LANGUAGES CXX
-                    DESCRIPTION "experimens")
+                    DESCRIPTION "Nested sampling code for atomistic systems")
 
 # setting required language standard
 
@@ -54,8 +54,8 @@ cmake_minimum_required(VERSION 3.12)
 
     # Check if the build type is Debug
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    # Set compiler flags for Debug mode
-    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
+        # Set compiler flags for Debug mode
+        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
     endif()
 
     # set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")

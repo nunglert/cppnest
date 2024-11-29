@@ -148,7 +148,10 @@ public:
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
         int traj_interval,
-        int snapshot_interval
+        int snapshot_interval,
+
+        std::string potential_model,
+        int mpi_rank = 0
     )
     : 
     working_dir_(working_dir),
@@ -173,13 +176,6 @@ public:
         )
     ),
     rng_(std::make_shared<RNG>(rng_seed)),
-    model_(
-        std::make_shared<LikelihoodModel>(
-            interaction_model,
-            pressure,
-            "NPT"
-        )
-    ),
     walker_initializer_(*rng_, max_volume_per_atom, min_distance),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
@@ -192,6 +188,7 @@ public:
     debug(debug)
     {   
         *out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
+        *out << format_arg("debug", debug) << newline;
         *out << format_arg("working_dir", working_dir) << newline;
         *out << format_arg("out_file", out_file) << newline;
         *out << format_arg("traj_file", traj_file) << newline;
@@ -236,10 +233,12 @@ public:
         *out << format_arg("shear_max_rate", shear_max_rate) << newline;
 
         *out << format_arg("adjust_stepsize_interval", adjust_stepsize_interval) << newline;
-        *out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
         *out << format_arg("traj_interval", traj_interval) << newline;
+        *out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
         *out << format_arg("snapshot_interval", snapshot_interval) << newline;
-        *out << format_arg("debug", debug) << newline;
+
+        *out << format_arg("potential_model", potential_model) << newline;
+        *out << format_arg("mpi_rank", mpi_rank) << newline;
         *out << newline;
         out->flush();
 
@@ -247,8 +246,35 @@ public:
             throw runtime_error("Can not have more paralell walks than available cores!");
         }
 
+        if (potential_model == "LAMMPS") n_parallel = 1;
+
         // Initialize each MCMCHandler with distinct parameters
         for (unsigned int i = 0; i < n_parallel; ++i) {
+            
+            shared_ptr<InteractionModelBase> interaction_model_i;
+            if (potential_model == "LAMMPS") {
+                // interaction_model_i = make_shared<LennardJonesModelLAMMPS>(
+                //     *std::dynamic_pointer_cast<LennardJonesModelLAMMPS>(interaction_model),
+                //     mpi_rank * n_parallel + i
+                // );
+                // MPI_Comm new_comm;
+                // MPI_Comm_dup(MPI_COMM_WORLD, &new_comm);
+                // MPI_Comm new_comm;
+                // auto color = mpi_rank * n_parallel + i;
+                // *out << "color: " << color << endl;
+                // MPI_Comm_split(MPI_COMM_WORLD, color, 0, &new_comm);
+                interaction_model_i = make_shared<LennardJonesModelLAMMPS>(
+                    1.0, 1.0, 3.0, MPI_COMM_WORLD
+                );
+            } else {
+                interaction_model_i = interaction_model;
+            }
+
+            model_ = std::make_shared<LikelihoodModel>(
+                interaction_model_i,
+                pressure,
+                "NPT"
+            );
             
             // auto sub_rng = std::make_shared<RNG>(rng_->split());
             auto sub_rng_ptr = make_shared<RNG>(rng_->split());

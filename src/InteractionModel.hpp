@@ -325,7 +325,8 @@ public:
 class LennardJonesModelLAMMPS : public InteractionModelBase {
 public:
 
-    unique_ptr<LAMMPSWrapper> pot;
+    std::unique_ptr<LAMMPSWrapper> lammps_wrapper;  // Pointer to LAMMPSWrapper
+    std::string potential_str;
 
     // Constructor
     LennardJonesModelLAMMPS(
@@ -333,14 +334,34 @@ public:
         double sigma = 1.0, 
         double cutoff = 3.0,
         MPI_Comm comm = MPI_COMM_WORLD
-    ) 
+    )
     {
         std::ostringstream potential_str;
         potential_str   << "pair_style lj/cut 3.0\n"
                         << "pair_modify shift yes\n"
                         << "pair_coeff 1 1 " << epsilon << " " << sigma << " " << cutoff;
-        pot = make_unique<LAMMPSWrapper>(potential_str.str(), comm, false);
+        lammps_wrapper = make_unique<LAMMPSWrapper>(
+            potential_str.str(), 0, comm, false
+        );
     }
+
+    // Copy constructor with color
+    // LennardJonesModelLAMMPS(const LennardJonesModelLAMMPS &other, int color)
+    //     : potential_str(other.potential_str) {
+    //     // int rank;
+    //     // MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+
+    //     // Create a new communicator based on the color
+    //     MPI_Comm new_comm;
+    //     // MPI_Comm_split(MPI_COMM_WORLD, color, 0, &new_comm);
+    //     MPI_Comm_split(MPI_COMM_WORLD, MPI_UNDEFINED, 0, &new_comm);
+
+    //     // Initialize the LAMMPS wrapper with the new communicator
+    //     lammps_wrapper = std::make_unique<LAMMPSWrapper>(potential_str, 10, new_comm, false);
+
+    //     // Free the new communicator (LAMMPS keeps its own copy internally)
+    //     // MPI_Comm_free(&new_comm);
+    // }
 
     double eval_potential_energy(const WalkerConfig &walker) const override {
         return get_potential_energy(walker.positions, walker.cell);
@@ -349,10 +370,8 @@ public:
 private:
     double get_potential_energy(const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell) const {
         std::vector<double> masses(1, 1.);
-        return pot->evaluate_energy(pos, cell, masses);
+        return lammps_wrapper->evaluate_energy(pos, cell, masses);
     }
-
-    
 
 };
 

@@ -7,3 +7,6 @@ kcachegrind callgrind.out.1334
 
 cmake -DCMAKE_FIND_ROOT_PATH=/opt/ohpc/pub/utils/valgrind/3.15.0 ..
 
+
+# parallel gdb debugging for MPI application in tmux:
+tmpi 2 gdb ./test/test_LammpsWrapper
