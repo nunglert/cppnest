@@ -1,0 +1,1 @@
+- in walker serialization dont initialize each walker with random 

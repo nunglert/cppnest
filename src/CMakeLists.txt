@@ -2,47 +2,117 @@ cmake_minimum_required(VERSION 3.12)
 
 # libraries
 
-    add_library(NestedSampling INTERFACE)
-    target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
-    # target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} ${HDF5_INCLUDE_DIRS})  
-    # target_link_libraries(NestedSampling INTERFACE HighFive)
-    # target_link_libraries(NestedSampling INTERFACE HighFive ${HDF5_LIBRARIES})
-    # target_link_libraries(NestedSampling INTERFACE HDF5)
+    ######## TOY NESTED SAMPLING 
+
+
+    # add_library(NestedSampling INTERFACE)
+    # target_include_directories(NestedSampling INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})  
+
+    # add_library(ReplicaExchange INTERFACE)
+    # target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    # target_link_libraries(ReplicaExchange INTERFACE Threads::Threads)
+    
+    # add_library(ParallelizationExample INTERFACE)
+    # target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+    # add_library(utils INTERFACE)
+    # target_include_directories(utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+    # add_executable(run run.cpp)
+    # target_link_libraries(run ReplicaExchange Threads::Threads)
+
+    ######## REAL 3D NESTED SAMPLING 
+
+    # set(CORE_SOURCES
+    #     core/WalkerInitialization.hpp
+    #     core/StructureUtils.hpp
+    #     core/PrintUtils.hpp
+    #     core/MCMCHandler.hpp
+    #     core/RNG.hpp
+    #     core/ReplicaExchange.hpp
+    #     core/Logger.hpp
+    #     core/DebugNS.hpp
+    #     core/StructureOutput.hpp
+    #     core/MCMoves.hpp
+    #     core/argparse_setup.hpp
+    #     core/NestedSampler.hpp
+    #     core/LammpsWrapper.hpp
+    #     core/InteractionModel.hpp
+    # )
+
+    ###########################################################################
+    # core
+    set(CORE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
+    add_library(NestedSampler INTERFACE)
+    target_include_directories(NestedSampler INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(ReplicaNestedSampler INTERFACE)
+    target_include_directories(ReplicaNestedSampler INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(MCMCHandler INTERFACE)
+    target_include_directories(MCMCHandler INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(argparse_setup INTERFACE)
+    target_include_directories(argparse_setup INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(MCMoves INTERFACE)
+    target_include_directories(MCMoves INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(StructureUtils INTERFACE)
+    target_include_directories(StructureUtils INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(PrintUtils INTERFACE)
+    target_include_directories(PrintUtils INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(WalkerInitialization INTERFACE)
+    target_include_directories(WalkerInitialization INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(StructureOutput INTERFACE)
+    target_include_directories(StructureOutput INTERFACE ${CORE_SOURCE_DIR}) 
+
+    add_library(Logger INTERFACE)
+    target_include_directories(Logger INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(RNG INTERFACE)
+    target_include_directories(RNG INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(DebugNS INTERFACE)
+    target_include_directories(DebugNS INTERFACE ${CORE_SOURCE_DIR})  
     
     add_library(ReplicaExchange INTERFACE)
-    target_include_directories(ReplicaExchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(ReplicaExchange INTERFACE Threads::Threads)
+    target_include_directories(ReplicaExchange INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(LammpsWrapper INTERFACE)
+    target_include_directories(LammpsWrapper INTERFACE ${CORE_SOURCE_DIR} ${MPI_LIBRARIES} ${LAMMPS_LIB}) 
+
+    add_library(MPIHandler INTERFACE)
+    target_include_directories(MPIHandler INTERFACE ${CORE_SOURCE_DIR})  
+    target_link_libraries(MPIHandler INTERFACE ${MPI_LIBRARIES})
+
     
-    add_library(ParallelizationExample INTERFACE)
-    target_include_directories(ParallelizationExample INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    ###########################################################################
+    # postprocess
+    set(POSTPROC_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/postprocess)
+    add_library(Analyse INTERFACE)
+    target_include_directories(Analyse INTERFACE ${POSTPROC_SOURCE_DIR}) 
+    
 
-    add_library(utils INTERFACE)
-    target_include_directories(utils INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+    ###########################################################################
+    # main
+    set(MAIN_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/main)
+    add_executable(run_jagla ${MAIN_SRC_DIR}/run_jagla.cpp)
+    target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
+    target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
+    
+    add_executable(run_jagla_replicas ${MAIN_SRC_DIR}/run_jagla_replicas.cpp)
+    target_link_libraries(run_jagla_replicas ReplicaNestedSampler Threads::Threads OpenMP::OpenMP_CXX)
+    target_compile_options(run_jagla_replicas PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
 
-    # add_library(NestedSampling SHARED)
-    # target_sources(NestedSampling PRIVATE NestedSampling.hpp)
-    # target_sources(NestedSampling PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/NestedSampling.hpp)
+    add_executable(run_jagla_replicas_MPI ${MAIN_SRC_DIR}/run_jagla_replicas_MPI.cpp)
+    target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX ${LAMMPS_LIB})
 
-    # set(SOURCEDIR "/home/nico/code/AdvancedCpp/exercises/ex11/ex11/")    
-    # add_library(Widget SHARED)
-    # target_include_directories(Widget PRIVATE ${SOURCEDIR})
-    # target_sources(Widget PRIVATE ${SOURCEDIR}/Widget.cpp)
-    # target_sources(Widget PUBLIC ${SOURCEDIR}/Widget.hpp)
-
-# executables
-    add_executable(run run.cpp)
-    target_link_libraries(run ReplicaExchange Threads::Threads)
-
-# tests
-
-    # add_executable(testA Widget.testA.cpp)
-    # target_link_libraries(testA Widget)
-    # add_test(NAME testA COMMAND testA)
-
-    # add_executable(testB Widget.testB.cpp)
-    # target_link_libraries(testB Widget)
-    # add_test(NAME testB COMMAND testB)
-
-    # add_executable(testC Widget.testC.cpp)
-    # target_link_libraries(testC Widget)
-    # add_test(NAME testC COMMAND testC)    
+    add_executable(run_analyse ${MAIN_SRC_DIR}/run_analyse.cpp)
+    add_test(NAME run_analyse COMMAND run_analyse)
+    target_link_libraries(run_analyse ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+    target_compile_options(run_analyse PUBLIC ${OpenMP_CXX_FLAGS})

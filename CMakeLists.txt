@@ -26,19 +26,38 @@ cmake_minimum_required(VERSION 3.12)
         add_compile_options(-Wall -Werror -pedantic)
     endif()
 
-# configure CMAKE_BUILD_TYPE=DEBUG to use AddressSanitizer (ASAN) for supported compilers
 
-    set(FLAG "-fsanitize=address")
-    include(CheckCXXCompilerFlag)
-    set(CMAKE_REQUIRED_FLAGS ${FLAG})
-    unset(COMPILER_SUPPORTS_ASAN)
-    check_cxx_compiler_flag(${FLAG} COMPILER_SUPPORTS_ASAN)
-
-    if (COMPILER_SUPPORTS_ASAN)
-        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
-        set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
-        set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+# Set the default build type to Debug
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build (Debug, Release, etc.)" FORCE)
     endif()
+    message(STATUS "Building type: ${CMAKE_BUILD_TYPE}")
+
+
+# configure CMAKE_BUILD_TYPE=DEBUG to use AddressSanitizer (ASAN) for supported compilers
+    option(ENABLE_ASAN "Enable AddressSanitizer" ON)
+    
+    if(ENABLE_ASAN)
+        set(FLAG "-fsanitize=address")
+        include(CheckCXXCompilerFlag)
+        set(CMAKE_REQUIRED_FLAGS ${FLAG})
+        unset(COMPILER_SUPPORTS_ASAN)
+        check_cxx_compiler_flag(${FLAG} COMPILER_SUPPORTS_ASAN)
+
+        if (COMPILER_SUPPORTS_ASAN)
+            set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+            set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+            set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG_INIT} ${FLAG}" CACHE STRING "" FORCE)
+        endif()
+    endif()
+
+
+    # Check if the build type is Debug
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # Set compiler flags for Debug mode
+        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
+    endif()
+
 
 # find math library and link to all targets as default
     
@@ -64,36 +83,50 @@ cmake_minimum_required(VERSION 3.12)
     enable_testing()
 
 # including targets
-    # add_compile_options(
-    #     $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
-    #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
-    #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
-    # )
+    # Add directories for include files
+    include_directories(
+        ${CMAKE_SOURCE_DIR}/src/main
+        ${CMAKE_SOURCE_DIR}/src/core
+        ${CMAKE_SOURCE_DIR}/src/postprocess
+        ${CMAKE_SOURCE_DIR}/src/toy
+    )
+    find_package(OpenMP REQUIRED)
 
+    # Find MPI package
+    find_package(MPI REQUIRED)
+    include_directories(${MPI_INCLUDE_PATH})
+
+    include_directories(/opt/ohpc/pub/utils/valgrind/3.15.0/include)
+    # find_library(VALGRIND_LIBRARY NAMES valgrind HINTS /opt/ohpc/pub/utils/valgrind/3.15.0/lib)
+    # if (VALGRIND_INCLUDE_DIR AND VALGRIND_LIBRARY)
+    #     message(STATUS "Found Valgrind")
+    #     include_directories(${VALGRIND_INCLUDE_DIR})
+    #     target_link_libraries(your_target_name ${VALGRIND_LIBRARY})
+    # else()
+    #     message(FATAL_ERROR "Could not find Valgrind")
+    # endif()
+    
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
-    include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib)
-    # include_directories(${CMAKE_SOURCE_DIR}/external/HighFive/include/highfive)
-
     
-    find_package(PythonInterp)
-    find_package(PythonLibs REQUIRED)
-    include_directories(${PYTHON_INCLUDE_DIRS})
-    execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
-    include_directories(${NUMPY_INCLUDE_DIR})
+    include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
+    include_directories(/usr/include)
 
-
-    # You might want to turn off Boost support:
-    # if(NOT DEFINED HIGHFIVE_USE_BOOST)
-    #     set(HIGHFIVE_USE_BOOST Off)
-    # endif()
-    # # set(HIGHFIVE_FIND_HDF5 Off)
-    # add_subdirectory(external/HighFive)
-
+    # find_package(LAMMPS REQUIRED)
+    set(LAMMPS_DIR /home/nunglert/code/lammps-mace/lammps/build)
+    find_library(LAMMPS_LIB lammps PATHS ${LAMMPS_DIR} NO_DEFAULT_PATH REQUIRED)
+    include_directories(/home/nunglert/code/lammps-mace/lammps/src)
 
     add_subdirectory(src)
     add_subdirectory(experiments)
     add_subdirectory(test)
+    # add_subdirectory(python/bindings)
+
+# wrap library for use in different languages
+    option(BUILD_PYTHON "Build python module" ON)
+    if(BUILD_PYTHON)
+        add_subdirectory(python/bindings)
+    endif()
 
 # build documentation (requires doxygen)
 
@@ -102,6 +135,8 @@ cmake_minimum_required(VERSION 3.12)
         add_subdirectory(doxygen)
     endif()
 
+    
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-error=maybe-uninitialized")
 # Debug in Release mode
-
-    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")
+    
+    # set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")

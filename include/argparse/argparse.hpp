@@ -2538,6 +2538,12 @@ protected:
   bool m_usage_break_on_mutex = false;
   int m_usage_newline_counter = 0;
   std::vector<std::string> m_group_names;
+
+public:
+
+  std::map<std::string, argument_it> get_argument_map() {
+    return m_argument_map;
+  }
 };
 
 } // namespace argparse
