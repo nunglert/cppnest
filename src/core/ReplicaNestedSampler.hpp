@@ -46,7 +46,10 @@ public:
         int n_walkers,
         int n_atoms,
         int n_parallel,
-        double min_distance,
+        double init_min_distance,
+        double init_min_volume_per_atom,
+        double init_max_volume_per_atom,
+        std::string init_mode,
         double cell_min_aspect_ratio,
 
         // VolumeStepDriver parameters
@@ -74,13 +77,18 @@ public:
         double shear_step_size_max,
         double shear_min_rate,
         double shear_max_rate,
+        // ToyStepDriver parameters
+        int toy_atom_ncalls,
+        int toy_volume_ncalls,        
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
         int traj_interval,
         int snapshot_interval,
 
-        int num_exchange_cycles
+        int num_exchange_cycles,
+        
+        std::string potential_model
     ) 
         :
         working_dir(working_dir),
@@ -148,7 +156,10 @@ public:
                 n_walkers,
                 n_atoms,
                 n_parallel,
-                min_distance,
+                init_min_distance,
+                init_min_volume_per_atom,
+                init_max_volume_per_atom,
+                init_mode,
                 cell_min_aspect_ratio,
 
                 // SweepStepDriver parameters
@@ -176,11 +187,16 @@ public:
                 shear_step_size_max,
                 shear_min_rate,
                 shear_max_rate,
+                // ToyStepDriver parameters
+                toy_atom_ncalls,
+                toy_volume_ncalls, 
 
                 adjust_stepsize_interval,
                 monitor_accrates_interval,
                 traj_interval,
-                snapshot_interval
+                snapshot_interval,
+
+                potential_model
             );
         }
 
@@ -282,7 +298,10 @@ public:
         int n_walkers,
         int n_atoms,
         int n_parallel,
-        double min_distance,
+        double init_min_distance,
+        double init_min_volume_per_atom,
+        double init_max_volume_per_atom,
+        std::string init_mode,
         double cell_min_aspect_ratio,
 
         // SweepStepDriver parameters
@@ -306,12 +325,17 @@ public:
         double stretch_step_size_max,
         double stretch_min_rate,
         double stretch_max_rate,
+
         // ShearStepDriver parameters
         int shear_ncalls,
         double shear_step_size,
         double shear_step_size_max,
         double shear_min_rate,
         double shear_max_rate,
+        
+        // ToyStepDriver parameters
+        int toy_atom_ncalls,
+        int toy_volume_ncalls,
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
@@ -320,7 +344,10 @@ public:
 
         int num_exchange_cycles,
         int swap_pool_size,
-        int swap_interval
+        int swap_interval,
+
+        std::string potential_model
+
     ) 
         : 
         working_dir_(working_dir),
@@ -408,7 +435,10 @@ public:
             n_walkers,
             n_atoms,
             n_parallel,
-            min_distance,
+            init_min_distance,
+            init_min_volume_per_atom,
+            init_max_volume_per_atom,
+            init_mode,
             cell_min_aspect_ratio,
 
             // SweepStepDriver parameters
@@ -436,11 +466,16 @@ public:
             shear_step_size_max,
             shear_min_rate,
             shear_max_rate,
+            // ToyStepDriver parameters
+            toy_atom_ncalls,
+            toy_volume_ncalls,
 
             adjust_stepsize_interval,
             monitor_accrates_interval,
             traj_interval,
-            snapshot_interval
+            snapshot_interval,
+
+            potential_model
         );
         *out << "Initialized NestedSampler index " << i << newline; 
 

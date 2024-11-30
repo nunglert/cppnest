@@ -68,7 +68,10 @@ int main(int argc, char* argv[]) {
     int n_walkers = program.get<int>("--n_walkers");
     int n_atoms = program.get<int>("--n_atoms");
     int n_parallel = program.get<int>("--n_parallel");
-    double min_distance = program.get<double>("--min_distance");
+    double init_min_distance = program.get<double>("--init_min_distance");
+    double init_min_volume_per_atom = program.get<double>("--init_min_volume_per_atom");
+    double init_max_volume_per_atom = program.get<double>("--init_max_volume_per_atom");
+    std::string init_mode = program.get<std::string>("--init_mode");
     double cell_min_aspect_ratio = program.get<double>("--cell_min_aspect_ratio");
 
     // VolumeStepDriver parameters
@@ -99,6 +102,10 @@ int main(int argc, char* argv[]) {
     double sweep_step_size_max = program.get<double>("--sweep_step_size_max");
     double sweep_min_rate = program.get<double>("--sweep_min_rate");
     double sweep_max_rate = program.get<double>("--sweep_max_rate");
+
+    // ToyStepDriver parameters
+    int toy_atom_ncalls = program.get<int>("--toy_atom_ncalls");
+    int toy_volume_ncalls = program.get<int>("--toy_volume_ncalls");
 
     int n_iterations = program.get<int>("--n_iterations");
     int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
@@ -138,6 +145,17 @@ int main(int argc, char* argv[]) {
                 program.get<double>("--lj_sigma"),
                 program.get<double>("--lj_cutoff")
             );
+        } else if (potential_model == "LAMMPS") {
+            interaction_model = make_shared<LennardJonesModelLAMMPS>(
+                program.get<double>("--lj_epsilon"),
+                program.get<double>("--lj_sigma"),
+                program.get<double>("--lj_cutoff")
+            );
+        } else if (potential_model == "Toy") {
+            interaction_model = make_shared<ToyModel>(
+                program.get<double>("--toy_cutoff"),
+                parse_pressures(program.get<std::string>("--toy_params"))
+            );
         } else {
             throw runtime_error("Unknown potential_model!");
         }
@@ -163,7 +181,11 @@ int main(int argc, char* argv[]) {
             n_walkers,
             n_atoms,
             n_parallel,
-            min_distance,
+
+            init_min_distance,
+            init_min_volume_per_atom,
+            init_max_volume_per_atom,
+            init_mode,
             cell_min_aspect_ratio,
 
             sweep_ncalls,
@@ -191,10 +213,15 @@ int main(int argc, char* argv[]) {
             shear_min_rate,
             shear_max_rate,
 
+            toy_atom_ncalls,
+            toy_volume_ncalls,
+
             adjust_stepsize_interval,
             monitor_accrates_interval,
             traj_interval,
-            snapshot_interval
+            snapshot_interval,
+
+            potential_model
         );
 
         // Run the nested sampling process

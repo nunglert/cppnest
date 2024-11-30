@@ -68,7 +68,10 @@ int main(int argc, char* argv[]) {
     int n_walkers = program.get<int>("--n_walkers");
     int n_atoms = program.get<int>("--n_atoms");
     int n_parallel = program.get<int>("--n_parallel");
-    double min_distance = program.get<double>("--min_distance");
+    double init_min_distance = program.get<double>("--init_min_distance");
+    double init_min_volume_per_atom = program.get<double>("--init_min_volume_per_atom");
+    double init_max_volume_per_atom = program.get<double>("--init_max_volume_per_atom");
+    std::string init_mode = program.get<std::string>("--init_mode");
     double cell_min_aspect_ratio = program.get<double>("--cell_min_aspect_ratio");
 
     // SweepStepDriver parameters
@@ -99,6 +102,10 @@ int main(int argc, char* argv[]) {
     double shear_step_size_max = program.get<double>("--shear_step_size_max");
     double shear_min_rate = program.get<double>("--shear_min_rate");
     double shear_max_rate = program.get<double>("--stretch_max_rate");
+    
+    // ToyStepDriver parameters
+    int toy_atom_ncalls = program.get<int>("--toy_atom_ncalls");
+    int toy_volume_ncalls = program.get<int>("--toy_volume_ncalls");
 
     int n_iterations = program.get<int>("--n_iterations");
     int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
@@ -110,6 +117,37 @@ int main(int argc, char* argv[]) {
     int swap_interval = program.get<int>("--swap_interval");
     std::string potential_model = program.get<std::string>("--potential_model");
     
+    if (min_volume_per_atom > init_min_volume_per_atom) {
+        throw std::runtime_error(
+            "init_min_volume_per_atom should always be slightly larger than "
+            "min_volume_per_atom"
+        );
+    }
+    if (max_volume_per_atom < init_max_volume_per_atom) {
+        throw std::runtime_error(
+            "init_max_volume_per_atom should always be slightly smaller than "
+            "max_volume_per_atom"
+        );
+    }
+
+
+    if (
+        potential_model != "Toy" && (
+            (toy_atom_ncalls != 0) | (toy_volume_ncalls !=0)
+        )
+    ) {
+        throw std::runtime_error("Toy moves are only allowed for potential_model=Toy!");
+    }
+
+    if (
+        potential_model == "Toy" && (
+            (sweep_ncalls != 0) | (volume_ncalls !=0) | (stretch_ncalls !=0) | (shear_ncalls !=0) 
+        )
+    ) {
+        throw std::runtime_error("Standard 3D moves are not allowed for potential_model=Toy!");
+    }
+    
+
     // Initialize NestedSampler with parsed arguments
     try {
         
@@ -134,6 +172,11 @@ int main(int argc, char* argv[]) {
                 program.get<double>("--lj_sigma"),
                 program.get<double>("--lj_cutoff")
             );
+        } else if (potential_model == "Toy") {
+            interaction_model = make_shared<ToyModel>(
+                program.get<double>("--toy_cutoff"),
+                parse_pressures(program.get<std::string>("--toy_params"))
+            );
         } else {
             throw runtime_error("Unknown potential_model!");
         }
@@ -157,7 +200,10 @@ int main(int argc, char* argv[]) {
             n_walkers,
             n_atoms,
             n_parallel,
-            min_distance,
+            init_min_distance,
+            init_min_volume_per_atom,
+            init_max_volume_per_atom,
+            init_mode,
             cell_min_aspect_ratio,
 
             sweep_ncalls,
@@ -185,6 +231,9 @@ int main(int argc, char* argv[]) {
             shear_min_rate,
             shear_max_rate,
 
+            toy_atom_ncalls,
+            toy_volume_ncalls,
+
             adjust_stepsize_interval,
             monitor_accrates_interval,
             traj_interval,
@@ -192,14 +241,14 @@ int main(int argc, char* argv[]) {
 
             num_exchange_cycles,
             swap_pool_size,
-            swap_interval
+            swap_interval,
+
+            potential_model
         );
 
         sampler.run_all();
 
     } catch (const std::exception& e) {
-        // std::cerr << "Error running NestedSampler on rank " << mpi_rank << ": " << e.what() << std::endl;
-        // std::cerr.flush();
 
         if (mpi_rank == 0) {
             std::cerr << "Error running NestedSampler: " << e.what() << std::endl;

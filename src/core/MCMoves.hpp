@@ -532,10 +532,10 @@ public:
         auto old_positions = walker.positions;
 
         VectorXd shift = VectorXd::NullaryExpr(
-            walker.positions.size(), 
+            walker.positions.rows(), 
             [&](int) { return rng_engine->random_normal() * step_size; }
         );
-        VectorXd new_pos = walker.positions + shift;
+        walker.positions.col(0) += shift;
 
         model->eval_energy(walker);
 

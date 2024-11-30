@@ -24,6 +24,7 @@
 #include "WalkerInitialization.hpp"
 #include "Logger.hpp"
 #include "DebugNS.hpp"
+#include "utils.hpp"
 
 namespace fs = std::filesystem;
 
@@ -67,7 +68,7 @@ public:
     // std::vector<MCMCHandler> mcmc_handlers_;
     // std::vector<StepsizeHandler> ss_handlers_;
     std::vector<RandomWalkHandler> handlers_;
-    InitializeWalkers walker_initializer_;       // Walker initializer
+    std::unique_ptr<InitializeWalkers> walker_initializer_;       // Walker initializer
 
     std::vector<WalkerConfig> walkers_;          // List of walkers (configurations)
     std::vector<double> walker_energies_;        // Energies of walkers
@@ -77,7 +78,6 @@ public:
     int n_atoms;
     int n_parallel;
     double emax_;                                // Maximum energy in the current iteration
-    double min_distance_;
     double cell_min_aspect_ratio_;
 
     int adjust_stepsize_interval_;         // Interval to adjust stepsizes
@@ -116,7 +116,11 @@ public:
         unsigned int n_walkers,                     
         unsigned int n_atoms,
         unsigned int n_parallel,
-        double min_distance,
+
+        double init_min_distance,
+        double init_min_volume_per_atom,
+        double init_max_volume_per_atom,
+        std::string init_mode,
         double cell_min_aspect_ratio,
 
         // SweepStepDriver parameters
@@ -144,11 +148,16 @@ public:
         double shear_step_size_max,
         double shear_min_rate,
         double shear_max_rate,
+        // ToyStepDriver parameters
+        int toy_atom_ncalls,
+        int toy_volume_ncalls,
 
         int adjust_stepsize_interval,
         int monitor_accrates_interval,
         int traj_interval,
-        int snapshot_interval
+        int snapshot_interval,
+        
+        std::string potential_model
     )
     : 
     working_dir_(working_dir),
@@ -180,11 +189,17 @@ public:
             "NPT"
         )
     ),
-    walker_initializer_(*rng_, max_volume_per_atom, min_distance),
+    walker_initializer_(
+        std::make_unique<InitializeWalkers>(
+            *rng_, init_min_volume_per_atom, 
+            init_max_volume_per_atom,
+            init_min_distance,
+            init_mode
+        )
+    ),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
     n_parallel(n_parallel),
-    min_distance_(min_distance),
     adjust_stepsize_interval_(adjust_stepsize_interval),
     monitor_accrates_interval_(monitor_accrates_interval),
     traj_interval_(traj_interval),
@@ -207,7 +222,10 @@ public:
         *out << format_arg("n_walkers", n_walkers) << newline;
         *out << format_arg("n_atoms", n_atoms) << newline;
         *out << format_arg("n_parallel", n_parallel) << newline;
-        *out << format_arg("min_distance", min_distance) << newline;
+        *out << format_arg("init_min_distance", init_min_distance) << newline;
+        *out << format_arg("init_min_volume_per_atom", init_min_volume_per_atom) << newline;
+        *out << format_arg("init_max_volume_per_atom", init_max_volume_per_atom) << newline;
+        *out << format_arg("init_mode", init_mode) << newline;
         *out << format_arg("cell_min_aspect_ratio", cell_min_aspect_ratio) << newline;
 
         *out << format_arg("sweep_ncalls", sweep_ncalls) << newline;
@@ -235,6 +253,9 @@ public:
         *out << format_arg("shear_min_rate", shear_min_rate) << newline;
         *out << format_arg("shear_max_rate", shear_max_rate) << newline;
 
+        *out << format_arg("toy_atom_ncalls", toy_atom_ncalls) << newline;
+        *out << format_arg("toy_volume_ncalls", toy_volume_ncalls) << newline;
+
         *out << format_arg("adjust_stepsize_interval", adjust_stepsize_interval) << newline;
         *out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
         *out << format_arg("traj_interval", traj_interval) << newline;
@@ -245,6 +266,17 @@ public:
 
         if (n_parallel > std::thread::hardware_concurrency()) {
             throw runtime_error("Can not have more paralell walks than available cores!");
+        }
+
+        if (potential_model == "Toy") {
+            // save a file of the PES
+            compute_pes(
+                std::dynamic_pointer_cast<ToyModel>(interaction_model),
+                1000,
+                max_volume_per_atom,
+                working_dir_,
+                std::to_string(pressure)
+            );
         }
 
         // Initialize each MCMCHandler with distinct parameters
@@ -329,6 +361,36 @@ public:
                 mcmc_handler.register_move(shear_step);
             }
 
+            if (toy_atom_ncalls > 0) {
+                auto stretch_step = std::make_shared<ToyAtomStepDriver>(
+                    model_,
+                    sweep_ncalls,
+                    sweep_step_size,
+                    sweep_step_size_max,
+                    sweep_min_rate,
+                    sweep_max_rate,
+                    make_shared<RNG>(rng_->split()),
+                    cell_min_aspect_ratio
+                );
+                mcmc_handler.register_move(stretch_step);
+            }
+
+            if (toy_volume_ncalls > 0) {
+                auto volume_step = std::make_shared<ToyVolumeStepDriver>(
+                    model_,
+                    volume_ncalls,
+                    volume_step_size,
+                    volume_step_size_max,
+                    volume_min_rate,
+                    volume_max_rate,
+                    make_shared<RNG>(rng_->split()),
+                    volume_flat_V_prior,
+                    min_volume_per_atom,
+                    max_volume_per_atom
+                );
+                mcmc_handler.register_move(volume_step);
+            }
+            
             // Register steps with the mcmc_handler
             mcmc_handler.initialize();
 
@@ -376,7 +438,6 @@ public:
           n_atoms(other.n_atoms),
           n_parallel(other.n_parallel),
           emax_(other.emax_),
-          min_distance_(other.min_distance_),
           cell_min_aspect_ratio_(other.cell_min_aspect_ratio_),
           adjust_stepsize_interval_(other.adjust_stepsize_interval_),
           monitor_accrates_interval_(other.monitor_accrates_interval_),
@@ -411,7 +472,6 @@ public:
             n_atoms = other.n_atoms;
             n_parallel = other.n_parallel;
             emax_ = other.emax_;
-            min_distance_ = other.min_distance_;
             cell_min_aspect_ratio_ = other.cell_min_aspect_ratio_;
             adjust_stepsize_interval_ = other.adjust_stepsize_interval_;
             monitor_accrates_interval_ = other.monitor_accrates_interval_;
@@ -433,7 +493,7 @@ public:
 
         // Initialize random walkers
         for (int i = 0; i < n_walkers; ++i) {
-            auto walker = walker_initializer_.generate_walker(n_atoms);
+            auto walker = walker_initializer_->generate_walker(n_atoms);
             model_->eval_energy(walker);
             if (isinf(walker.energy)) {
                 structure_output_->saveWalkerConfig(walker, "failed_init.txt");
@@ -476,10 +536,10 @@ public:
         if (emax_ >= e_max_prev) {
             if (iterations_ > 0) {
                 auto v = walker_energies_;
-                sort(v.begin(), v.end());
-                for (auto el : v) {
-                    std::cout << el << std::endl;
-                }
+                // sort(v.begin(), v.end());
+                // for (auto el : v) {
+                //     std::cout << el << std::endl;
+                // }
                 
                 std::ostringstream oss;
                 if (emax_ > e_max_prev) {

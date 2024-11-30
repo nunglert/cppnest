@@ -123,10 +123,24 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(static_cast<int>(1))
         .scan<'i', int>();
 
-    program.add_argument("--min_distance")
+    program.add_argument("--init_min_distance")
         .help("Minimum distance between atoms")
         .default_value(1.5)
         .scan<'g', double>();
+
+    program.add_argument("--init_min_volume_per_atom")
+        .help("Minimum volume of initialized cell")
+        .default_value(1.)
+        .scan<'g', double>();
+
+    program.add_argument("--init_max_volume_per_atom")
+        .help("Maximum volume of initialized cell")
+        .default_value(50.)
+        .scan<'g', double>();
+
+    program.add_argument("--init_mode")
+        .help("Controls how atoms are placed in walker initialization. Supports random and grid.")
+        .default_value("grid");
 
     program.add_argument("--cell_min_aspect_ratio")
         .help("Minimum cell aspect ratio for shear/stretch steps")
@@ -242,6 +256,17 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(0.5)
         .scan<'g', double>();
 
+    // Parameters specific to ToyStepDriver
+    program.add_argument("--toy_atom_ncalls")
+        .help("Number of calls for toy atom moves")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--toy_volume_ncalls")
+        .help("Number of calls for toy volume moves")
+        .default_value(10)
+        .scan<'i', int>();
+
     program.add_argument("--n_iterations")
         .help("Maximum number of iterations for nested sampling")
         .default_value(500)
@@ -331,6 +356,15 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
     program.add_argument("--jagla_cutoff")
         .help("Jagla potential cutoff distance")
         .default_value(3.0)
+        .scan<'g', double>();
+
+    program.add_argument("--toy_params")
+        .help("Parmeters for 1D toy model")
+        .default_value(std::string("5.0,2.0,5.0,0.5,0.5,3.0,1.0,0.1"));
+
+    program.add_argument("--toy_cutoff")
+        .help("Toy model potential cutoff distance")
+        .default_value(10.0)
         .scan<'g', double>();
 
 }

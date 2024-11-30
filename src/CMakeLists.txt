@@ -85,12 +85,12 @@ cmake_minimum_required(VERSION 3.12)
     # main
     set(MAIN_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/main)
     add_executable(run_jagla ${MAIN_SRC_DIR}/run_jagla.cpp)
-    target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX)
-    target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
+    target_link_libraries(run_jagla NestedSampler Threads::Threads OpenMP::OpenMP_CXX ${LAMMPS_LIB} ${MPI_LIBRARIES})
+    # target_compile_options(run_jagla PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
     
-    add_executable(run_jagla_replicas ${MAIN_SRC_DIR}/run_jagla_replicas.cpp)
-    target_link_libraries(run_jagla_replicas ReplicaNestedSampler Threads::Threads OpenMP::OpenMP_CXX)
-    target_compile_options(run_jagla_replicas PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
+    # add_executable(run_jagla_replicas ${MAIN_SRC_DIR}/run_jagla_replicas.cpp)
+    # target_link_libraries(run_jagla_replicas ReplicaNestedSampler Threads::Threads OpenMP::OpenMP_CXX)
+    # target_compile_options(run_jagla_replicas PUBLIC ${OpenMP_CXX_FLAGS} ${LAMMPS_LIB})
 
     add_executable(run_jagla_replicas_MPI ${MAIN_SRC_DIR}/run_jagla_replicas_MPI.cpp)
     target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX ${LAMMPS_LIB})
@@ -99,3 +99,9 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME run_analyse COMMAND run_analyse)
     target_link_libraries(run_analyse ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
     target_compile_options(run_analyse PUBLIC ${OpenMP_CXX_FLAGS})
+
+    ###########################################################################
+    # toy
+    set(TOY_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/toy)
+    add_library(utils INTERFACE)
+    target_include_directories(utils INTERFACE ${CORE_SOURCE_DIR})  

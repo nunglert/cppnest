@@ -28,6 +28,9 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
         4,      // Number of atoms (example value)
         2,       // Number of internal parallel threads per NestedSampler (example value)
         1.5,     // Minimum distance between atoms (example value)
+        10.,         // init_min_volume_per_atom
+        99.,       // init_max_volume_per_atom
+        "grid",     // init_mode
         0.9,      // cell_min_aspect_ratio
 
         10.0,    // Sweep step driver parameters (ncalls) (example value)
@@ -54,13 +57,18 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
         1.0,     // shear step size max (example value)
         0.2,     // shear min rate (example value)
         0.5,     // shear max rate (example value)
-        
-        20,     // Sweep max adjust_stepsize_interval (example value)
-        10,     // Sweep max monitor_accrates_interval (example value)
-        10,      // Sweep max traj_interval (example value)
-        50,      // Sweep max snapshot_interval (example value)
 
-        10 // num_exchange_cycles
+        0,      // toy_atom_ncalls
+        0,      // toy_volume_ncalls
+        
+        20,     // max adjust_stepsize_interval (example value)
+        10,     // max monitor_accrates_interval (example value)
+        10,      // max traj_interval (example value)
+        50,      // max snapshot_interval (example value)
+
+        10, // num_exchange_cycles
+        
+        "Jagla" // potential_model
     );
 
     auto start = std::chrono::high_resolution_clock::now();

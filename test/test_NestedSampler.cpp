@@ -33,146 +33,6 @@ fs::path find_project_root() {
     throw std::runtime_error("Project root not found.");
 }
 
-// Test function for the NestedSampler
-// void testNestedSampler() {
-//     // Configuration parameters
-//     fs::path project_root = find_project_root();
-//     fs::path test_dir = project_root / "build" / "test" / "temp"/ "testNestedSampler";
-//     fs::create_directories(test_dir);
-
-//     const std::string working_dir = test_dir;
-//     const std::string out_file = "test_out.traj";
-//     const std::string traj_file = "test_ns.traj";
-//     const std::string walker_file = "test_ns.walkers";
-//     const std::string energies_file = "test_ns.energies";
-//     int walklength = 100;
-//     double pressure = 0.1;
-//     double step_adjust_factor = 1.5;
-//     double n_samples_per_move_type = 10;
-//     unsigned int rng_seed = 42;
-
-//     // Volume parameters
-//     double min_volume_per_atom = 0.1;
-//     double max_volume_per_atom = 100.0;
-//     unsigned int n_walkers = 10;
-//     int n_atoms = 4;
-//     int n_parallel = 1;
-//     double min_distance = 1.5;
-//     double cell_min_aspect_ratio = 0.9;
-
-//     // VolumeStepDriver parameters
-//     double volume_ncalls = 10;
-//     double volume_step_size = 0.1;
-//     double volume_step_size_max = 1.0;
-//     double volume_min_rate = 0.2;
-//     double volume_max_rate = 0.5;
-//     bool volume_flat_V_prior = false;
-
-//     // StretchStepDriver parameters
-//     double stretch_ncalls = 10;
-//     double stretch_step_size = 0.1;
-//     double stretch_step_size_max = 1.0;
-//     double stretch_min_rate = 0.2;
-//     double stretch_max_rate = 0.5;
-
-//     // ShearStepDriver parameters
-//     double shear_ncalls = 10;
-//     double shear_step_size = 0.1;
-//     double shear_step_size_max = 1.0;
-//     double shear_min_rate = 0.2;
-//     double shear_max_rate = 0.5;
-
-//     // SweepStepDriver parameters
-//     double sweep_ncalls = 10;
-//     double sweep_step_size = 1.0;
-//     double sweep_step_size_max = 5.0;
-//     double sweep_min_rate = 0.2;
-//     double sweep_max_rate = 0.5;
-
-//     int adjust_stepsize_interval = 100;
-//     int monitor_accrates_interval = 10;
-//     int traj_interval = 10;
-//     int snapshot_interval = 10000;
-
-//     // Initialize the NestedSampler
-//     NestedSampler sampler(
-//         working_dir,
-//         out_file,
-//         traj_file,
-//         walker_file,
-//         energies_file,
-//         walklength,
-//         pressure,
-//         step_adjust_factor,
-//         n_samples_per_move_type,
-//         rng_seed,
-//         min_volume_per_atom,
-//         max_volume_per_atom,
-//         n_walkers,
-//         n_atoms,
-//         n_parallel,
-//         min_distance,
-//         cell_min_aspect_ratio,
-
-//         // SweepStepDriver parameters
-//         sweep_ncalls,
-//         sweep_step_size,
-//         sweep_step_size_max,
-//         sweep_min_rate,
-//         sweep_max_rate,
-//         // VolumeStepDriver parameters
-//         volume_ncalls,
-//         volume_step_size,
-//         volume_step_size_max,
-//         volume_min_rate,
-//         volume_max_rate,
-//         volume_flat_V_prior,
-//         // StretchStepDriver parameters
-//         stretch_ncalls,
-//         stretch_step_size,
-//         stretch_step_size_max,
-//         stretch_min_rate,
-//         stretch_max_rate,
-//         // ShearStepDriver parameters
-//         shear_ncalls,
-//         shear_step_size,
-//         shear_step_size_max,
-//         shear_min_rate,
-//         shear_max_rate,
-
-//         adjust_stepsize_interval,
-//         monitor_accrates_interval,
-//         traj_interval,
-//         snapshot_interval
-//     );
-
-//     // Initialize walkers
-//     sampler.initializeWalkers();
-    
-//     // Ensure walkers are initialized correctly
-//     std::cout << "Testing initialization of walkers..." << std::endl;
-//     assert(!sampler.get_walkers().empty() && "Walkers should be initialized.");
-//     assert(sampler.get_walkers().size() == n_walkers && "Number of walkers should match the initialization count.");
-
-//     // Run a single iteration of nested sampling
-//     std::cout << "Running a single iteration of NestedSampler..." << std::endl;
-//     // sampler.nsIteration_serial();
-
-//     // Run multiple iterations
-//     std::cout << "Running multiple iterations of NestedSampler..." << std::endl;
-//     int max_iterations = 10;
-
-//     CALLGRIND_START_INSTRUMENTATION;
-//     sampler.run(max_iterations);
-//     CALLGRIND_STOP_INSTRUMENTATION;
-
-//     // Verify convergence criteria
-//     bool converged = sampler.checkConvergence();
-//     std::cout << "Convergence status: " << (converged ? "Converged" : "Not Converged") << std::endl;
-
-//     std::cout << "All NestedSampler tests passed successfully!" << std::endl;
-// }
-
 void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     omp_set_num_threads(n_parallel);
     // Setting up parameters for the NestedSampler
@@ -197,6 +57,9 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     int n_walkers = 50;
     int n_atoms = 4;
     double min_distance = 1.5;
+    double init_min_volume_per_atom = 10.;
+    double init_max_volume_per_atom = max_volume_per_atom - 1.;
+    std::string init_mode = "grid";
     double cell_min_aspect_ratio = 0.9;
 
     // VolumeStepDriver parameters
@@ -227,11 +90,16 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     double sweep_step_size_max = 5.0;
     double sweep_min_rate = 0.2;
     double sweep_max_rate = 0.5;
+
+    int toy_atom_ncalls = 0;
+    int toy_volume_ncalls = 0;
     
     int adjust_stepsize_interval = 100;
     int monitor_accrates_interval = 10;
     int traj_interval = 5;
     int snapshot_interval = 20;
+
+    std::string potential_model = "Jagla";
 
     auto model = make_shared<JaglaModel>(pressure);
 
@@ -258,6 +126,9 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         n_atoms,
         n_parallel,
         min_distance,
+        init_min_volume_per_atom,
+        init_max_volume_per_atom,
+        init_mode,
         cell_min_aspect_ratio,
 
         // SweepStepDriver parameters
@@ -285,11 +156,16 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         shear_step_size_max,
         shear_min_rate,
         shear_max_rate,
+        // ToyStepDriver parameters
+        toy_atom_ncalls,
+        toy_volume_ncalls,
 
         adjust_stepsize_interval,
         monitor_accrates_interval,
         traj_interval,
-        snapshot_interval
+        snapshot_interval,
+
+        potential_model
     );
 
     sampler.initializeWalkers();

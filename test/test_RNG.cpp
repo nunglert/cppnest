@@ -129,6 +129,7 @@ void test_random_normal() {
     std::cout << "test_random_normal passed! Mean: " << mean << ", Std Dev: " << std::sqrt(variance) << std::endl;
 }
 
+
 void test_random_normal_vector3d() {
     RNG rng(0);
 
@@ -146,6 +147,13 @@ void test_random_normal_vector3d() {
     }
 
     std::cout << "Test passed: normal vector components within expected range." << std::endl;
+}
+
+void test_random_matrix() {
+    RNG rng(0);
+    Eigen::MatrixXd uniform_mat = rng.random_matrix(9, 3);
+
+    std::cout << "Test passed: Created random matrix" << std::endl;
 }
 
 
@@ -251,6 +259,8 @@ int main() {
     test_random_normal();
 
     test_random_normal_vector3d();
+    
+    test_random_matrix();
 
     test_sampleIndex();
 

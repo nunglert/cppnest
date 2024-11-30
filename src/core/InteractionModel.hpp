@@ -696,30 +696,40 @@ public:
         return result;
     }
 
-    double get_potential_energy(
-        const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell
-    ) {
-        auto latt_param = cell(0,0);
-        Eigen::VectorXd positions = pos.col(0);
-        VectorXd interaction_dists = center_at_atoms(
-            positions, latt_param, cutoff, sc_dim
-        );
-        VectorXd abs_dists = interaction_dists.cwiseAbs();
-        double energy_sum = pair_potential_range(abs_dists).sum();
-        return energy_sum;
-    }
+    // double get_potential_energy_(
+    //     const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell
+    // ) {
+    //     auto latt_param = cell(0,0);
+    //     Eigen::VectorXd positions = pos.col(0);
+    //     VectorXd interaction_dists = center_at_atoms(
+    //         positions, latt_param, cutoff, sc_dim
+    //     );
+    //     VectorXd abs_dists = interaction_dists.cwiseAbs();
+    //     double energy_sum = pair_potential_range(abs_dists).sum();
+    //     return energy_sum;
+    // }
 
     double get_potential_energy(
         const Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell3d
     ) const {
-        
-        int N = pos.rows();
+        // Convert 3D quantities to 1D 
         double cell = cell3d(0, 0);
         Eigen::VectorXd positions = pos.col(0);
 
+        return get_potential_energy_1d(positions, cell);
+    }
+
+    double get_potential_energy_1d(
+        const Eigen::VectorXd& pos, 
+        double cell
+    ) const {
+        
+        int N = pos.size();
+        Eigen::VectorXd positions = pos.col(0);
+
         double cell_inv = 1. / cell;  // Inverse of the cell matrix
-        Eigen::VectorXd pos_l = pos * cell_inv;  // N x 3 positions in lattice coordinates
+        Eigen::VectorXd pos_l = positions * cell_inv;  // N x 3 positions in lattice coordinates
 
         double cell_height = cell;
 

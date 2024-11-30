@@ -17,25 +17,33 @@ Eigen::MatrixXd fractionalToCartesian(const Eigen::MatrixXd& fractional_position
 
 class InitializeWalkers {
 public:
-    InitializeWalkers(RNG& rng_engine, double max_volume_per_atom, double min_distance)
+    InitializeWalkers(
+        RNG& rng_engine, 
+        double init_min_volume_per_atom, 
+        double init_max_volume_per_atom, 
+        double min_distance,
+        std::string mode = "grid"
+    )
         : 
-        max_volume_per_atom_(max_volume_per_atom),
+        init_min_volume_per_atom_(init_min_volume_per_atom),
+        init_max_volume_per_atom_(init_max_volume_per_atom),
         min_distance_(min_distance),
-        rng_engine(rng_engine) 
+        rng_engine(rng_engine),
+        mode(mode)
         {
 
         }
 
     // Move constructor
     InitializeWalkers(InitializeWalkers&& other) noexcept
-        : max_volume_per_atom_(other.max_volume_per_atom_),
+        : init_max_volume_per_atom_(other.init_max_volume_per_atom_),
           min_distance_(other.min_distance_),
           rng_engine(other.rng_engine) {}  // Reference remains unchanged
 
     // Move assignment operator
     InitializeWalkers& operator=(InitializeWalkers&& other) noexcept {
         if (this != &other) {
-            max_volume_per_atom_ = other.max_volume_per_atom_;
+            init_max_volume_per_atom_ = other.init_max_volume_per_atom_;
             min_distance_ = other.min_distance_;
             // Note: rng_engine is a reference and remains the same
         }
@@ -45,19 +53,32 @@ public:
     // Function to initialize the positions and cell for the simulation box
     WalkerConfig generate_walker(int n_atoms) {
         // Calculate the cell volume and determine the cell dimensions
-        double cell_volume = max_volume_per_atom_ * n_atoms / 2;
+        // double cell_volume = init_max_volume_per_atom_ * n_atoms / 2; // why 2 here?
+        double cell_volume = rng_engine.random_float_between(
+            init_min_volume_per_atom_ * n_atoms, init_max_volume_per_atom_ * n_atoms
+        );
         double cell_length = std::cbrt(cell_volume); // Assume a cubic cell for simplicity
         auto cell = Eigen::Matrix3d::Identity() * cell_length; // Create a diagonal cell with equal sides
 
-        auto positions = generateGridSimulationBox(cell, n_atoms, min_distance_);
+        Eigen::MatrixXd positions(n_atoms, 3);
+        if (mode == "grid") {
+            positions = generateGridSimulationBox(cell, n_atoms, min_distance_);
+        } else if (mode == "random") {
+            positions = rng_engine.random_matrix(n_atoms, 3);
+            positions *= cell_length;
+        } else {
+            throw std::runtime_error("Unknown mode, try grid or random.");
+        }
 
         return WalkerConfig(positions, cell);
     }
 
 private:
-    double max_volume_per_atom_;
+    double init_min_volume_per_atom_;
+    double init_max_volume_per_atom_;
     double min_distance_;
     RNG& rng_engine;
+    std::string mode;
 
     // Generate positions on a 3D grid with spacing defined by min_distance
     Eigen::MatrixXd generateGridSimulationBox(const Eigen::Matrix3d& cell, int n_atoms, double min_distance) {

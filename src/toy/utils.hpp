@@ -1,3 +1,6 @@
+#ifndef UTILS_HPP
+#define UTILS_HPP
+
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <fstream>
@@ -52,6 +55,35 @@ void writeMatrixToCSV(
     }
 }
 
+void compute_pes(
+    shared_ptr<ToyModel> model,
+    int grid_size,
+    double latt_max,
+    fs::path savepath,
+    std::string outmatrix_end
+) {
+    // Eigen::MatrixXd rr(grid_size, grid_size);
+    // Eigen::MatrixXd ll(grid_size, grid_size);
+    Eigen::MatrixXd pes(grid_size, grid_size);
+    Eigen::VectorXd r = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
+    Eigen::VectorXd l = Eigen::VectorXd::LinSpaced(grid_size, 0, latt_max);
+
+    // Note: this is equivalent to `xy` indexing in np.meshgrid
+    for (int i_r = 0; i_r < r.size(); ++i_r) {
+        for (int i_l = 0; i_l < l.size(); ++i_l) {
+            Eigen::Vector2d vec(2);
+            vec << 0, r(i_r);
+            pes(i_l, i_r) = model->get_potential_energy_1d(vec, l(i_l));
+            // rr(i_l, i_r) = r(i_r);
+            // ll(i_l, i_r) = l(i_l);
+        }
+    }
+
+    string header = "distance " + to_string(0) + " " + to_string(latt_max);
+    header += " latt_param " + to_string(0) + " " + to_string(latt_max);
+    writeMatrixToCSV(pes, savepath / ("matrix_pes" + outmatrix_end), header);
+}
+
 bool doubles_similar(double a, double b, double tol) {
     return abs(a - b) < tol;
 }
@@ -59,3 +91,5 @@ bool doubles_similar(double a, double b, double tol) {
 double pos_mod(double a, double b) {
     return fmod(fmod(a, b) + b, b);
 }
+
+#endif // UTILS_HPP

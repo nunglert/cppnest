@@ -50,6 +50,11 @@ public:
         return dist(rng_engine);
     }
 
+    float random_float_between(float a, float b) {
+        std::uniform_real_distribution<float> dist(a, b);
+        return dist(rng_engine);
+    }
+
     // Function to generate a random number from a normal distribution with mean 0 and standard deviation 1
     double random_normal() {
         std::normal_distribution<double> dist(0.0, 1.0);  // Mean = 0, Std Dev = 1
@@ -59,6 +64,17 @@ public:
     // Generate a 3D Eigen vector with values drawn from a normal distribution (mean=0, std=1)
     Vector3d random_normal_vector3d() {
         return Vector3d(random_normal(), random_normal(), random_normal());
+    }
+
+    // Function to populate a MatrixXd with random values between 0 and 1
+    Eigen::MatrixXd random_matrix(int rows, int cols) {
+        Eigen::MatrixXd matrix(rows, cols);
+        for (int i = 0; i < rows; ++i) {
+            for (int j = 0; j < cols; ++j) {
+                matrix(i, j) = random_float();
+            }
+        }
+        return matrix;
     }
 
     template <typename T>
