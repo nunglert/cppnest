@@ -55,10 +55,9 @@ cmake_minimum_required(VERSION 3.12)
     # Check if the build type is Debug
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # Set compiler flags for Debug mode
-    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
+        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
     endif()
 
-    # set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
 
 # find math library and link to all targets as default
     
@@ -75,36 +74,18 @@ cmake_minimum_required(VERSION 3.12)
     enable_testing()
 
 # including targets
-    include_directories(${CMAKE_SOURCE_DIR}/src)
-    # add_compile_options(
-    #     $<$<CXX_COMPILER_ID:GNU>:-Wno-unused-variable>
-    #     $<$<CXX_COMPILER_ID:Clang>:-Wno-unused-variable>
-    #     $<$<CXX_COMPILER_ID:MSVC>:/wd4101>
-    # )
+    # Add directories for include files
+    include_directories(
+        ${CMAKE_SOURCE_DIR}/src/main
+        ${CMAKE_SOURCE_DIR}/src/core
+        ${CMAKE_SOURCE_DIR}/src/postprocess
+        ${CMAKE_SOURCE_DIR}/src/toy
+    )
     find_package(OpenMP REQUIRED)
 
     # Find MPI package
     find_package(MPI REQUIRED)
     include_directories(${MPI_INCLUDE_PATH})
-
-    # find_library(CLERI_LIBRARY NAMES cleri REQUIRED)
-    # find_library(PCRE2_LIBRARY NAMES pcre2-8 REQUIRED)
-    # if (CLERI_LIBRARY)
-    #     message(STATUS "Library found at: ${CLERI_LIBRARY}")
-    # else()
-    #     message(FATAL_ERROR "Library ${CLERI_LIBRARY} not found!")
-    # endif()
-
-    # if (PCRE2_LIBRARY)
-    #     message(STATUS "Library found at: ${PCRE2_LIBRARY}")
-    # else()
-    #     message(FATAL_ERROR "Library ${PCRE2_LIBRARY} not found!")
-    # endif()
-
-    # find_path(CLERI_INCLUDE_DIRS cleri/cleri.h REQUIRED)
-    # include_directories(${CLERI_INCLUDE_DIRS})
-    # Find the include directory for Valgrind
-    # find_path(VALGRIND_INCLUDE_DIR NAMES valgrind/valgrind.h HINTS /opt/ohpc/pub/utils/valgrind/3.15.0/include)
 
     include_directories(/opt/ohpc/pub/utils/valgrind/3.15.0/include)
     # find_library(VALGRIND_LIBRARY NAMES valgrind HINTS /opt/ohpc/pub/utils/valgrind/3.15.0/lib)
@@ -118,34 +99,14 @@ cmake_minimum_required(VERSION 3.12)
     
     include_directories(${CMAKE_SOURCE_DIR}/include/eigen)
     include_directories(${CMAKE_SOURCE_DIR}/include/argparse)
-    # include_directories(${CMAKE_SOURCE_DIR}/include/matplotlib-cpp)
     
     include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
     include_directories(/usr/include)
-
-    # include_directories(${CLERI_INCLUDE_DIRS})
 
     # find_package(LAMMPS REQUIRED)
     set(LAMMPS_DIR /home/nunglert/code/lammps-mace/lammps/build)
     find_library(LAMMPS_LIB lammps PATHS ${LAMMPS_DIR} NO_DEFAULT_PATH REQUIRED)
     include_directories(/home/nunglert/code/lammps-mace/lammps/src)
-
-    # if(LAMMPS_LIB)
-    #     message(STATUS "Found LAMMPS library: ${LAMMPS_LIB}")
-    # else()
-    #     message(FATAL_ERROR "LAMMPS library not found in ${LAMMPS_DIR}. Please check the path and try again.")
-    # endif()
-
-    # find_package(PythonLibs REQUIRED)
-    # include_directories(${PYTHON_INCLUDE_DIRS})
-    # execute_process(COMMAND python3 -c "import numpy; print(numpy.get_include())" OUTPUT_VARIABLE NUMPY_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
-    # include_directories(${NUMPY_INCLUDE_DIR})
-
-    
-    # execute_process(COMMAND python3 -c "import pybind11; print(pybind11.get_include())" OUTPUT_VARIABLE PYBIND_INCLUDE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
-    # include_directories(${PYBIND_INCLUDE_DIR})
-
-    # find_package(fmt REQUIRED)
 
     add_subdirectory(src)
     add_subdirectory(experiments)

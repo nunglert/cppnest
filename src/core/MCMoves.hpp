@@ -14,7 +14,7 @@
 #include <functional>
 #include <optional>
 #include <iomanip>
-#include "NestedSampling.hpp"
+// #include "NestedSampling.hpp"
 #include "InteractionModel.hpp"
 #include "StructureUtils.hpp"
 #include "RNG.hpp"

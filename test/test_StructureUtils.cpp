@@ -7,7 +7,6 @@
 #include <numeric>
 #include <sstream>
 #include "StructureUtils.hpp"
-#include "utils.hpp"
 #include <Eigen/Dense>
 #include <Eigen/Core>
 

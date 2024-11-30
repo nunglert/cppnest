@@ -625,33 +625,4 @@ public:
 
 };
 
-
-// class Test {
-// public:
-//     Test(
-//         int a = 1,
-//         double b = 2,
-//         optional<double> c = 2
-//     ) : a(a), b(b) {
-//         if (c.has_value()) {
-//             this->c = c.value();
-//         } else {
-//             this->c = 1000;
-//         }
-//     }
-
-
-// private:
-//     int a;
-//     double b;
-//     double c;
-
-// public:
-
-//     void print() {
-//         cout << a << endl;
-//         cout << b << endl;
-//         cout << c << endl;
-//     }
-// };
 #endif // NestedSampling_HPP
