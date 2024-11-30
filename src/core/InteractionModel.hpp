@@ -585,4 +585,180 @@ private:
 };
 
 
+// Dip function
+double dip_function(double r, double center, double a, double sigma) {
+    return -a * exp(-0.5 * pow(r - center, 2) / pow(sigma, 2));
+}
+
+// Repulsive Gaussian potential function
+double repulsive_gauss(double r, double sigma = 1.0, double height = 1.0) {
+    return height * exp(-sigma * pow(r, 2));
+}
+
+MatrixXd gen_supercell(const VectorXd& positions, double latt_param, int sc_dim) {
+    VectorXd sc_positions(sc_dim * positions.size());
+    for (int i = 0; i < sc_dim; ++i) {
+        for (int j = 0; j < positions.size(); ++j) {
+            sc_positions(i * positions.size() + j) = positions(j) + i * latt_param;
+        }
+    }
+    return sc_positions;
+}
+
+VectorXd center_at_atoms(
+    const VectorXd& positions, double latt_param, double cutoff = 10, int sc_dim = 10
+) {
+
+    auto sc_positions = gen_supercell(positions, latt_param, sc_dim);
+    double sc_latt_param = sc_dim * latt_param;
+    vector<double> distances;
+    for (int i = 0; i < positions.size(); ++i) {
+        for (int j = 0; j < sc_positions.size(); ++j) {
+            if (i != j) {
+                auto dist = positions(i) - sc_positions(j);
+                auto flip = round(dist / sc_latt_param) * sc_latt_param;
+                dist -= flip; 
+                if (abs(dist) < cutoff) {
+                    distances.push_back(dist);
+                }
+            }
+        }
+    }
+    return VectorXd::Map(distances.data(), distances.size());
+}
+
+double potential_energy(
+    const VectorXd& x, 
+    double latt_param, 
+    function<VectorXd(const VectorXd&)> energy_fn, 
+    double pressure = 0, 
+    double cutoff = 5, 
+    int sc_dim = 10
+) {
+    VectorXd interaction_dists = center_at_atoms(x, latt_param, cutoff, sc_dim);
+    VectorXd abs_dists = interaction_dists.cwiseAbs();
+    double energy_sum = energy_fn(abs_dists).sum();
+    return energy_sum + pressure * latt_param;
+}
+
+class ToyModel : public InteractionModelBase {
+private:
+    double cutoff;
+    double cutoff_sq;
+    vector<double> pair_potential_params;
+    int sc_dim = 10;
+
+public:
+    ToyModel(
+        double cutoff,
+        vector<double> pair_potential_params = {5., 2., 5., .5, 0.5, 3., 1., 0.1}
+    )
+    :
+    cutoff{cutoff},
+    cutoff_sq{cutoff * cutoff},
+    pair_potential_params{pair_potential_params}
+    {
+
+    }
+
+    double eval_potential_energy(const WalkerConfig &walker) const override {
+        return get_potential_energy(walker.positions, walker.cell);
+    }
+
+    double pair_potential(double r) const {
+        return (
+            repulsive_gauss(
+                r, 
+                pair_potential_params[0],  // 5, 
+                pair_potential_params[1]  // 2
+            ) 
+            + dip_function(r, 
+                pair_potential_params[2],  // 5, 
+                pair_potential_params[3],  // .5, 
+                pair_potential_params[4]  // 0.5
+            ) 
+            + dip_function(
+                r, 
+                pair_potential_params[5],  // 3, 
+                pair_potential_params[6],  // 1., 
+                pair_potential_params[7]  // 0.1
+            ) 
+        );
+    }
+
+    VectorXd pair_potential_range(
+        const VectorXd& r
+    ) {
+        VectorXd result(r.size());
+        for (int i = 0; i < r.size(); ++i) {
+            result[i] = pair_potential(r[i]);
+        }
+        return result;
+    }
+
+    double get_potential_energy(
+        const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell
+    ) {
+        auto latt_param = cell(0,0);
+        Eigen::VectorXd positions = pos.col(0);
+        VectorXd interaction_dists = center_at_atoms(
+            positions, latt_param, cutoff, sc_dim
+        );
+        VectorXd abs_dists = interaction_dists.cwiseAbs();
+        double energy_sum = pair_potential_range(abs_dists).sum();
+        return energy_sum;
+    }
+
+    double get_potential_energy(
+        const Eigen::MatrixXd& pos, 
+        const Eigen::Matrix3d& cell3d
+    ) const {
+        
+        int N = pos.rows();
+        double cell = cell3d(0, 0);
+        Eigen::VectorXd positions = pos.col(0);
+
+        double cell_inv = 1. / cell;  // Inverse of the cell matrix
+        Eigen::VectorXd pos_l = pos * cell_inv;  // N x 3 positions in lattice coordinates
+
+        double cell_height = cell;
+
+        int n_images = static_cast<int>(std::ceil(cutoff / cell_height));
+        if (n_images > 10) {
+            cout << "WARNING: n_images (epot): " << n_images << endl;
+        }
+        double total_energy = 0.0;
+
+        // Iterate over all atom pairs and compute interaction energies
+        for (int i = 0; i < N; ++i) {
+            for (int j = i; j < N; ++j) {
+                double dr_l0 = pos_l(i) - pos_l(j);
+                dr_l0 = dr_l0 - std::floor(dr_l0 + 0.5); 
+
+                for (int dj1 = -n_images; dj1 <= n_images; ++dj1) {
+                    if (i == j && dj1 == 0) continue;
+
+                        double dr_l = dr_l0;
+                        dr_l += static_cast<double>(dj1);
+
+                        double dr = cell * dr_l;  // Real-space displacement
+                        double dr_mag_sq = dr * dr;
+
+                        if (dr_mag_sq < cutoff_sq) {
+                            double dr_mag = std::sqrt(dr_mag_sq);
+                            double E_term;
+
+                            E_term = pair_potential(dr_mag);
+
+                            if (i == j) E_term *= 0.5;
+                            total_energy += E_term;
+                        }
+                    }
+            }
+        }
+        return total_energy;
+    }
+
+};
+
 #endif // InteractionModel_HPP

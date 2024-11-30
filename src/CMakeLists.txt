@@ -23,23 +23,6 @@ cmake_minimum_required(VERSION 3.12)
 
     ######## REAL 3D NESTED SAMPLING 
 
-    # set(CORE_SOURCES
-    #     core/WalkerInitialization.hpp
-    #     core/StructureUtils.hpp
-    #     core/PrintUtils.hpp
-    #     core/MCMCHandler.hpp
-    #     core/RNG.hpp
-    #     core/ReplicaExchange.hpp
-    #     core/Logger.hpp
-    #     core/DebugNS.hpp
-    #     core/StructureOutput.hpp
-    #     core/MCMoves.hpp
-    #     core/argparse_setup.hpp
-    #     core/NestedSampler.hpp
-    #     core/LammpsWrapper.hpp
-    #     core/InteractionModel.hpp
-    # )
-
     ###########################################################################
     # core
     set(CORE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
