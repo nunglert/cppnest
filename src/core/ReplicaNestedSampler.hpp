@@ -262,6 +262,7 @@ private:
 class ReplicaNestedSamplerMPI {
 
 public:
+    bool debug;
     fs::path working_dir_;
     shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
@@ -350,6 +351,7 @@ public:
 
     ) 
         : 
+        debug(debug),
         working_dir_(working_dir),
         out(
             make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
@@ -559,8 +561,8 @@ public:
                 
                 if (mpi_rank_ == 0) {
                     *out << "communication time: " << communication_time << " seconds" << newline;
-                    exchange_handler->printAcceptanceRates();
-                    exchange_handler->printSwapAttemptStats();
+                    exchange_handler->printAcceptanceRates(debug);
+                    if (debug) exchange_handler->printSwapAttemptStats();
                 }
 
             }

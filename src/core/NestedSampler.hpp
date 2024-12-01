@@ -273,7 +273,7 @@ public:
             compute_pes(
                 std::dynamic_pointer_cast<ToyModel>(interaction_model),
                 1000,
-                max_volume_per_atom,
+                5.,
                 working_dir_,
                 std::to_string(pressure)
             );

@@ -182,7 +182,32 @@ public:
         };
     }
 
-    void printAcceptanceRates() const {
+    void printAcceptanceRates(bool pretty = false) const {
+        if (pretty) {
+            printAcceptanceRates_pretty();
+        } else {
+            printAcceptanceRates_compact();
+        }
+    }
+
+    // this is how I currently also print the acc rates in JAXNEST
+    void printAcceptanceRates_compact() const {
+        *out << "Replica Exchange Acceptance Rates (in %):\n";
+        for (size_t i = 0; i < swap_attempts_.size(); ++i) {
+            int attempts = 0;
+            int accepts = 0;
+            for (size_t j = 0; j < swap_attempts_.size(); ++j) {
+                attempts += swap_attempts_[i][j];
+                accepts += swap_acceptances_[i][j];
+            }
+            double rate = (attempts > 0) ? (static_cast<double>(accepts) / attempts) * 100.0 : 0.0;
+            *out << std::setw(8) << std::fixed << std::setprecision(2) << rate;
+        }
+        *out << newline;
+    }
+    
+    // This plots the replica exchange transition matrix
+    void printAcceptanceRates_pretty() const {
         *out << "Replica Exchange Acceptance Rates (in %):\n";
         *out << "   "; // initial spacing for column headers
         for (size_t j = 0; j < swap_attempts_.size(); ++j) {

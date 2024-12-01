@@ -125,7 +125,7 @@ cmake_minimum_required(VERSION 3.12)
 # wrap library for use in different languages
     option(BUILD_PYTHON "Build python module" ON)
     if(BUILD_PYTHON)
-        add_subdirectory(python/bindings)
+        add_subdirectory(python/cppnest/bindings)
     endif()
 
 # build documentation (requires doxygen)

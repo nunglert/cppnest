@@ -55,3 +55,4 @@ test/data/dump
 experiments
 
 __pycache__
+*.egg-info

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools", "wheel", "pybind11"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cppnest"
+version = "0.1.0"
+description = "Python bindings and tools for cppnest"
+authors = [
+    {name = "Nico Unglert", email = "nico.unglert@tuwien.ac.at"}
+]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy"
+]
+
+# Optional dependencies
+[project.optional-dependencies]
+dev = ["pytest", "black", "pre-commit"]  # dev dependencies

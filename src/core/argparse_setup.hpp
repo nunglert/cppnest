@@ -130,12 +130,12 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
 
     program.add_argument("--init_min_volume_per_atom")
         .help("Minimum volume of initialized cell")
-        .default_value(1.)
+        .default_value(10.)
         .scan<'g', double>();
 
     program.add_argument("--init_max_volume_per_atom")
         .help("Maximum volume of initialized cell")
-        .default_value(50.)
+        .default_value(100.)
         .scan<'g', double>();
 
     program.add_argument("--init_mode")
@@ -259,12 +259,12 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
     // Parameters specific to ToyStepDriver
     program.add_argument("--toy_atom_ncalls")
         .help("Number of calls for toy atom moves")
-        .default_value(10)
+        .default_value(0)
         .scan<'i', int>();
 
     program.add_argument("--toy_volume_ncalls")
         .help("Number of calls for toy volume moves")
-        .default_value(10)
+        .default_value(0)
         .scan<'i', int>();
 
     program.add_argument("--n_iterations")

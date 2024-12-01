@@ -152,7 +152,7 @@ void testCountersReset() {
 }
 
 
-void test_printSwapAttemptStats() {
+void test_prints() {
     int num_replicas = 4;
     std::vector<std::vector<WalkerConfig>> replicas(num_replicas, std::vector<WalkerConfig>(1, WalkerConfig(Eigen::MatrixXd::Random(5, 3), Eigen::Matrix3d::Identity(), 100.0)));
 
@@ -169,17 +169,21 @@ void test_printSwapAttemptStats() {
     assert(replicaExchange.getSwapAttempts(0, 1) == first_attempts);
     assert(replicaExchange.getSwapAcceptances(0, 1) == first_acceptances);
 
+    replicaExchange.printAcceptanceRates(true);
+    replicaExchange.printAcceptanceRates();
     replicaExchange.printSwapAttemptStats();
+
 
     std::cout << "testCountersReset passed.\n";
 }
+
 
 int main() {
     // testSwapPhaseReplicaIndices();
     testPerformPressureSwap();
     testSwapCounters();
     testCountersReset();
-    test_printSwapAttemptStats();
+    test_prints();
     std::cout << "All tests passed.\n";
     return 0;
 }
