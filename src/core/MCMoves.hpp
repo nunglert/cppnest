@@ -515,7 +515,7 @@ public:
     )
     : StepDriverBase(
         n_calls,
-        n_atoms,
+        1,
         step_size,
         step_size_max,
         min_rate,
@@ -631,7 +631,7 @@ public:
         auto old_positions = walker.positions;
         auto old_volume = walker.volume;
 
-        walker.cell = transform * walker.cell;
+        walker.cell(0,0) *= transform;
 
         double new_vol = get_volume_toy(walker.cell);
         bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());

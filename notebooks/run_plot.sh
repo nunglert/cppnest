@@ -5,7 +5,7 @@
 #SBATCH --output=plot_slurm.log        # Output file
 
 export PATH=~/miniconda3/bin:$PATH
-module load miniconda
+source /opt/ohpc/pub/anaconda3/etc/profile.d/conda.sh
 conda activate cppnest
 
-python /home/nunglert/code/toyns/python/plot_output.py "$@"
+python /home/nunglert/code/toyns/python/cppnest/tools/plot_output.py "$@"

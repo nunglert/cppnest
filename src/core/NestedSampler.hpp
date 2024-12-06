@@ -68,7 +68,7 @@ public:
     // std::vector<MCMCHandler> mcmc_handlers_;
     // std::vector<StepsizeHandler> ss_handlers_;
     std::vector<RandomWalkHandler> handlers_;
-    std::unique_ptr<InitializeWalkers> walker_initializer_;       // Walker initializer
+    std::unique_ptr<InitializeWalkersBase> walker_initializer_;       // Walker initializer
 
     std::vector<WalkerConfig> walkers_;          // List of walkers (configurations)
     std::vector<double> walker_energies_;        // Energies of walkers
@@ -84,10 +84,12 @@ public:
     int monitor_accrates_interval_;         // Interval to adjust stepsizes
     int traj_interval_;         // Interval to adjust stepsizes
     int snapshot_interval_;         // Interval to adjust stepsizes
+    int append_walkers_;         // Interval to adjust stepsizes
 
     int iterations_ = 0;                         // Iteration counter
 
     bool debug;
+    std::string potential_model;
     unique_ptr<DebugNS> debugger = nullptr;
 
     int worst_index;
@@ -156,6 +158,7 @@ public:
         int monitor_accrates_interval,
         int traj_interval,
         int snapshot_interval,
+        int append_walkers,
         
         std::string potential_model
     )
@@ -189,14 +192,6 @@ public:
             "NPT"
         )
     ),
-    walker_initializer_(
-        std::make_unique<InitializeWalkers>(
-            *rng_, init_min_volume_per_atom, 
-            init_max_volume_per_atom,
-            init_min_distance,
-            init_mode
-        )
-    ),
     n_walkers(n_walkers),
     n_atoms(n_atoms),
     n_parallel(n_parallel),
@@ -204,7 +199,9 @@ public:
     monitor_accrates_interval_(monitor_accrates_interval),
     traj_interval_(traj_interval),
     snapshot_interval_(snapshot_interval),
-    debug(debug)
+    append_walkers_(append_walkers),
+    debug(debug),
+    potential_model(potential_model)
     {   
         *out << "Starting nested sampling at: " << getCurrentTimestamp() << newline;
         *out << format_arg("working_dir", working_dir) << newline;
@@ -260,6 +257,7 @@ public:
         *out << format_arg("monitor_accrates_interval", monitor_accrates_interval) << newline;
         *out << format_arg("traj_interval", traj_interval) << newline;
         *out << format_arg("snapshot_interval", snapshot_interval) << newline;
+        *out << format_arg("append_walkers", append_walkers) << newline;
         *out << format_arg("debug", debug) << newline;
         *out << newline;
         out->flush();
@@ -268,14 +266,29 @@ public:
             throw runtime_error("Can not have more paralell walks than available cores!");
         }
 
+        // if (potential_model == "Toy") {
+        //     // save a file of the PES
+        //     compute_pes(
+        //         std::dynamic_pointer_cast<ToyModel>(interaction_model),
+        //         1000,
+        //         5.,
+        //         working_dir_,
+        //         std::to_string(pressure)
+        //     );
+        // }
         if (potential_model == "Toy") {
-            // save a file of the PES
-            compute_pes(
-                std::dynamic_pointer_cast<ToyModel>(interaction_model),
-                1000,
-                5.,
-                working_dir_,
-                std::to_string(pressure)
+            walker_initializer_ = std::make_unique<ToyInitializeWalkers>(
+                *rng_, 
+                init_min_volume_per_atom, 
+                init_max_volume_per_atom
+            );
+        } else {
+            walker_initializer_ = std::make_unique<InitializeWalkers>(
+                *rng_,
+                init_min_volume_per_atom, 
+                init_max_volume_per_atom,
+                init_min_distance,
+                init_mode
             );
         }
 
@@ -364,7 +377,7 @@ public:
             if (toy_atom_ncalls > 0) {
                 auto stretch_step = std::make_shared<ToyAtomStepDriver>(
                     model_,
-                    sweep_ncalls,
+                    toy_atom_ncalls,
                     sweep_step_size,
                     sweep_step_size_max,
                     sweep_min_rate,
@@ -378,7 +391,7 @@ public:
             if (toy_volume_ncalls > 0) {
                 auto volume_step = std::make_shared<ToyVolumeStepDriver>(
                     model_,
-                    volume_ncalls,
+                    toy_volume_ncalls,
                     volume_step_size,
                     volume_step_size_max,
                     volume_min_rate,
@@ -494,6 +507,12 @@ public:
         // Initialize random walkers
         for (int i = 0; i < n_walkers; ++i) {
             auto walker = walker_initializer_->generate_walker(n_atoms);
+            // TODO: dirty fix to get proper volumes. 
+            // Works only if cell is initialized to cubic
+            if (potential_model == "Toy") { 
+                walker.cell(1,1) = 1;
+                walker.cell(2,2) = 1;
+            }
             model_->eval_energy(walker);
             if (isinf(walker.energy)) {
                 structure_output_->saveWalkerConfig(walker, "failed_init.txt");
@@ -561,15 +580,9 @@ public:
         // Store the worst walker for sampling
         sample_energies_.push_back(emax_);
 
-        if (iterations_ % monitor_accrates_interval_ == 0) {
-            print_acc_rates();
-        }
-        if (iterations_ % adjust_stepsize_interval_ == 0) {
-            adjustStepSizes();
-        }
         if (iterations_ % snapshot_interval_ == 0) {
             structure_output_->saveWalkerConfigs(
-                walkers_, walker_file, false
+                walkers_, walker_file, append_walkers_
             );
         }
         if (iterations_ % traj_interval_ == 0) {
@@ -577,6 +590,13 @@ public:
         }
 
         energies_output_->writeIterationData(iterations_, emax_, walkers_[worst_index].volume);
+
+        if (iterations_ % monitor_accrates_interval_ == 0) {
+            print_acc_rates();
+        }
+        if (iterations_ % adjust_stepsize_interval_ == 0) {
+            adjustStepSizes();
+        }
 
         auto walk_indices = rng_->get_walk_targets(
             n_parallel, worst_index, n_walkers
@@ -753,7 +773,7 @@ public:
     }
 
     // Check if convergence is achieved
-    bool checkConvergence(double tolerance = 1e-6) {
+    int checkConvergence(double tolerance = 1e-6) {
         if (sample_energies_.size() < 100) {
             return false; // Not enough samples for convergence check
         }

@@ -98,6 +98,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
     int monitor_accrates_interval = 10;
     int traj_interval = 5;
     int snapshot_interval = 20;
+    bool append_walkers = false;
 
     std::string potential_model = "Jagla";
 
@@ -164,6 +165,7 @@ void test_timeNestedSampler(unsigned int n_parallel, int n_iterations) {
         monitor_accrates_interval,
         traj_interval,
         snapshot_interval,
+        append_walkers,
 
         potential_model
     );

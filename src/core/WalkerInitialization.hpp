@@ -15,7 +15,19 @@ Eigen::MatrixXd fractionalToCartesian(const Eigen::MatrixXd& fractional_position
     return fractional_positions * cell.transpose();
 }
 
-class InitializeWalkers {
+class InitializeWalkersBase {
+
+public:
+
+    InitializeWalkersBase() = default;
+
+    virtual ~InitializeWalkersBase() = default;
+
+    virtual WalkerConfig generate_walker(int n_atoms) = 0;
+
+};
+
+class InitializeWalkers : public InitializeWalkersBase {
 public:
     InitializeWalkers(
         RNG& rng_engine, 
@@ -36,13 +48,15 @@ public:
 
     // Move constructor
     InitializeWalkers(InitializeWalkers&& other) noexcept
-        : init_max_volume_per_atom_(other.init_max_volume_per_atom_),
+        : init_min_volume_per_atom_(other.init_min_volume_per_atom_),
+          init_max_volume_per_atom_(other.init_max_volume_per_atom_),
           min_distance_(other.min_distance_),
           rng_engine(other.rng_engine) {}  // Reference remains unchanged
 
     // Move assignment operator
     InitializeWalkers& operator=(InitializeWalkers&& other) noexcept {
         if (this != &other) {
+            init_min_volume_per_atom_ = other.init_min_volume_per_atom_;
             init_max_volume_per_atom_ = other.init_max_volume_per_atom_;
             min_distance_ = other.min_distance_;
             // Note: rng_engine is a reference and remains the same
@@ -51,7 +65,7 @@ public:
     }
 
     // Function to initialize the positions and cell for the simulation box
-    WalkerConfig generate_walker(int n_atoms) {
+    WalkerConfig generate_walker(int n_atoms) override {
         // Calculate the cell volume and determine the cell dimensions
         // double cell_volume = init_max_volume_per_atom_ * n_atoms / 2; // why 2 here?
         double cell_volume = rng_engine.random_float_between(
@@ -139,6 +153,62 @@ private:
             result.push_back(start + i * step);
         }
         return result;
+    }
+};
+
+
+
+class ToyInitializeWalkers : public InitializeWalkersBase {
+private:
+    double init_min_volume_per_atom_;
+    double init_max_volume_per_atom_;
+    RNG& rng_engine;
+    
+public:
+    ToyInitializeWalkers(
+        RNG& rng_engine, 
+        double init_min_volume_per_atom, 
+        double init_max_volume_per_atom
+    )
+        : 
+        init_min_volume_per_atom_(init_min_volume_per_atom),
+        init_max_volume_per_atom_(init_max_volume_per_atom),
+        rng_engine(rng_engine)
+        {
+
+        }
+
+    // Move constructor
+    ToyInitializeWalkers(ToyInitializeWalkers&& other) noexcept
+        : init_min_volume_per_atom_(other.init_min_volume_per_atom_),
+          init_max_volume_per_atom_(other.init_max_volume_per_atom_),
+          rng_engine(other.rng_engine) {}  // Reference remains unchanged
+
+    // Move assignment operator
+    ToyInitializeWalkers& operator=(ToyInitializeWalkers&& other) noexcept {
+        if (this != &other) {
+            init_min_volume_per_atom_ = other.init_min_volume_per_atom_;
+            init_max_volume_per_atom_ = other.init_max_volume_per_atom_;
+            // Note: rng_engine is a reference and remains the same
+        }
+        return *this;
+    }
+
+    WalkerConfig generate_walker(int n_atoms) override {
+        // Calculate the cell volume and determine the cell dimensions
+        // double cell_volume = init_max_volume_per_atom_ * n_atoms / 2; // why 2 here?
+        double cell_volume = rng_engine.random_float_between(
+            init_min_volume_per_atom_ * n_atoms, init_max_volume_per_atom_ * n_atoms
+        );
+        double cell_length = cell_volume;
+        Eigen::Matrix3d cell = Eigen::Matrix3d::Identity();
+        cell(0,0) = cell_length;
+
+        Eigen::MatrixXd positions(n_atoms, 3);
+        positions = rng_engine.random_matrix(n_atoms, 3);
+        positions *= cell_length;
+
+        return WalkerConfig(positions, cell);
     }
 };
 

@@ -85,6 +85,7 @@ public:
         int monitor_accrates_interval,
         int traj_interval,
         int snapshot_interval,
+        bool append_walkers,
 
         int num_exchange_cycles,
         
@@ -195,6 +196,7 @@ public:
                 monitor_accrates_interval,
                 traj_interval,
                 snapshot_interval,
+                append_walkers,
 
                 potential_model
             );
@@ -342,6 +344,7 @@ public:
         int monitor_accrates_interval,
         int traj_interval,
         int snapshot_interval,
+        bool append_walkers,
 
         int num_exchange_cycles,
         int swap_pool_size,
@@ -476,6 +479,7 @@ public:
             monitor_accrates_interval,
             traj_interval,
             snapshot_interval,
+            append_walkers,
 
             potential_model
         );
@@ -563,8 +567,18 @@ public:
                     *out << "communication time: " << communication_time << " seconds" << newline;
                     exchange_handler->printAcceptanceRates(debug);
                     if (debug) exchange_handler->printSwapAttemptStats();
+                    out->flush();
                 }
-
+            }
+            
+            int global_converged = 0;
+            int local_converged = sampler_->checkConvergence();
+            MPI_Allreduce(
+                &local_converged, &global_converged, 1, MPI_INT, MPI_LAND, MPI_COMM_WORLD
+            );
+            if (global_converged) {
+                *out << "... Energies are converged for all runs." << newline;
+                break;
             }
         }
 

@@ -65,6 +65,7 @@ double measure_simulation_time(int num_samplers, int max_iterations) {
         10,     // max monitor_accrates_interval (example value)
         10,      // max traj_interval (example value)
         50,      // max snapshot_interval (example value)
+        false, // append_walkers
 
         10, // num_exchange_cycles
         

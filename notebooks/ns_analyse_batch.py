@@ -1,6 +1,6 @@
 import sys
-sys.path.append("/home/nunglert/code/toyns/python")
-import utils
+# sys.path.append("/home/nunglert/code/toyns/python")
+from cppnest.tools import utils
 from pathlib import Path
 import argparse
 import subprocess
@@ -21,6 +21,9 @@ def write_slurm_script_dft(
 #SBATCH -J {jobname}
 #SBATCH -n {n_cores}
 #SBATCH --output=prop_out.log        # Output file
+
+source /opt/ohpc/pub/anaconda3/etc/profile.d/conda.sh
+conda activate py38
 
 mpirun -np {n_cores} {python_script_path} {efile} --T_min {T_min} --dT {dT} --n_T {n_T} > {outfile}
 """
@@ -67,6 +70,7 @@ efiles = utils.grep(out_path, "ns\.\d+\.energies")
 for idx, efile in enumerate(efiles):
     print("Calculating... ", efile)
     with tempfile.NamedTemporaryFile(mode='w+', delete=False) as fp: 
+    # with open(f"prop_{idx}_ana.sh", "w") as fp:
         write_slurm_script_dft(
             fp, 
             efile, 

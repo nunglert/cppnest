@@ -10,11 +10,12 @@ import numpy as np
 from ase import Atoms
 from sympy import EX
 
-from parse_output import parse_configurations
-from utils import grep
+from cppnest.tools.parse_output import parse_configurations
+from cppnest.tools import utils
 from jaxnest.postprocess import helpers
 
-def plot_energy(efile, ax=None, every=100, skiprows=1000):
+def plot_energy(efile, ax=None, every=1, skiprows=1):
+    assert skiprows > 0
     if ax is None:
         fig, ax = plt.subplots()
     its, es, vs = np.loadtxt(efile, skiprows=skiprows).T
@@ -82,18 +83,21 @@ def monitor_acc_rates(out_file, ax_acc=None, ax_ss=None):
         ax_ss.legend()
 
 
-def parse_transition_matrices(filename):
+def parse_transition_matrices(filename, full_matrix=False):
     with open(filename, 'r') as file:
         lines = file.readlines()
 
     iteration_times = []
     communication_times = []
-    matrices = []
 
+    matrices = []
     matrix = []
     parsing_matrix = False
 
-    for line in lines:
+    rates_pattern = r"Replica Exchange Acceptance Rates \(in %\):"
+    tprobs = []
+
+    for i, line in enumerate(lines):
         # Check for iteration time
         iteration_match = re.match(r"iteration time: (\d+\.\d+) seconds", line)
         if iteration_match:
@@ -104,25 +108,39 @@ def parse_transition_matrices(filename):
         if communication_match:
             communication_times.append(float(communication_match.group(1)))
 
-        # Check for the start of a matrix
-        if "Replica Exchange Acceptance Rates" in line:
-            if matrix:  # If there is an existing matrix, save it
-                matrices.append(matrix)
-                matrix = []
-            parsing_matrix = True
+        if full_matrix:
+            # Check for the start of a matrix
+            if "Replica Exchange Acceptance Rates" in line:
+                if matrix:  # If there is an existing matrix, save it
+                    matrices.append(matrix)
+                    matrix = []
+                parsing_matrix = True
 
-        # Parse matrix rows
-        if parsing_matrix:
-            row_match = re.match(r"^\s*\d+\s*:((?:\s+[\d\.\-]+)+)", line)
-            if row_match:
-                row_data = row_match.group(1).split()
-                matrix.append([float(value) if value != '-' else None for value in row_data])
+            # Parse matrix rows
+            if parsing_matrix:
+                row_match = re.match(r"^\s*\d+\s*:((?:\s+[\d\.\-]+)+)", line)
+                if row_match:
+                    row_data = row_match.group(1).split()
+                    matrix.append([float(value) if value != '-' else None for value in row_data])
 
-    # Append the last matrix if not already appended
-    if matrix:
-        matrices.append(matrix)
+        if re.search(rates_pattern, line):
+            # The next line after this line contains the rates
+            if i + 1 < len(lines):
+                rate_line = lines[i + 1]
+                # Extract rates as floats
+                rate_values = [float(val) for val in rate_line.split()]
+                tprobs.append(rate_values)
 
-    return iteration_times, communication_times, matrices
+    if full_matrix:
+        # Append the last matrix if not already appended
+        if matrix:
+            matrices.append(matrix)
+            transition_probs = np.array([extract_nonzero_one_off_diagonal(m) for m in matrices])
+    else:
+        transition_probs = np.array(tprobs)
+
+
+    return iteration_times, communication_times, transition_probs
 
 def extract_nonzero_one_off_diagonal(matrix):
     np_matrix = np.array(matrix, dtype=float)
@@ -130,12 +148,9 @@ def extract_nonzero_one_off_diagonal(matrix):
     return one_off_diagonal
 
 
-def plot_swap_accs(filename, every=100, ax=None):
+def plot_swap_accs(filename, every=100, ax=None, full_matrix=False):
 
-    iteration_times, communication_times, matrices = parse_transition_matrices(filename)
-
-    transition_probs = np.array([extract_nonzero_one_off_diagonal(m) for m in matrices])
-
+    iteration_times, communication_times, transition_probs = parse_transition_matrices(filename, full_matrix)
 
     d = transition_probs.copy()[::every].T
     n_runs = d.shape[0]
@@ -166,7 +181,11 @@ if __name__=="__main__":
         default=None,
         help="Plot NS summary for a set of NS runs providing their home directory",
     )
+    parser.add_argument("--convert_trajs", action='store_true')
+    parser.add_argument("--plot_monitor", action='store_true')
+
     parser.add_argument("--do_swaps", action='store_true')
+    parser.add_argument("--full_matrix", action='store_true')
     args = parser.parse_args()
 
 
@@ -191,6 +210,7 @@ if __name__=="__main__":
         fig.tight_layout()
         plt.savefig(calcpath / "run_monitor.pdf", bbox_inches="tight", dpi=300)
 
+       
     elif args.parallel is not None:
         assert args.single is None
         calcpath = Path(args.parallel)
@@ -220,20 +240,26 @@ if __name__=="__main__":
 
             final_atoms.append(parse_configurations(tfile, read_last_only=True)[0])
 
-            plot_energy(efile, ax=axs[0,idx])
             
-            monitor_acc_rates(ofile, ax_acc=axs[1,idx], ax_ss=axs[2,idx])
+            if args.plot_monitor:
+                plot_energy(efile, ax=axs[0,idx])
+                
+                monitor_acc_rates(ofile, ax_acc=axs[1,idx], ax_ss=axs[2,idx])
+
+            if args.convert_trajs:
+                ats = parse_configurations(tfile, read_last_only=False)
+                ase.io.write(output_path / f"ns.{idx}.traj.extxyz", ats)
             
 
         ase.io.write(calcpath / "final_atoms.extxyz", final_atoms)
         fig.tight_layout()
-        plt.savefig(calcpath / "run_monitor.pdf", bbox_inches="tight", dpi=300)
+        if args.plot_monitor:
+            plt.savefig(calcpath / "run_monitor.pdf", bbox_inches="tight", dpi=300)
         
         if args.do_swaps:
             fig, ax = plt.subplots(figsize=(5, n_runs * 0.75))
-            plot_swap_accs(calcpath / "replica_exchange.log", every=10, ax=ax)
+            plot_swap_accs(calcpath / "replica_exchange.log", every=10, ax=ax, full_matrix=args.full_matrix)
             plt.savefig(calcpath / "replica_exchange_accs.pdf", bbox_inches="tight", dpi=300)
-        
 
     else:
         raise Exception("Need either --single or --parallel directory!")

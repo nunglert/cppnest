@@ -213,6 +213,69 @@ void test_atom_sweep_step() {
 }
 
 
+
+void test_toy_volume_step() {
+    std::cout << "ToyVolumeStepDriver Test: " << std::endl;
+
+    Eigen::Matrix3d cell;
+    cell << 5, 0, 0,
+            0, 1, 0,
+            0, 0, 1;
+    cell *= 2;
+
+    Eigen::MatrixXd positions;
+    positions.resize(2, 3);
+    positions << 1, 0, 0,
+                3, 0, 0;
+    positions *= 2;
+
+    WalkerConfig walker(positions, cell);
+
+    [[maybe_unused]] auto old_cell = walker.cell;
+    
+    auto rng_engine = make_shared<RNG>(12345);
+    auto interaction_model = make_shared<ToyModel>(10.);
+    auto model = std::make_shared<LikelihoodModel>(interaction_model, 0.0, "NPT");
+
+    ToyVolumeStepDriver volume_step(
+        model,
+        10,            // n_calls 
+        .1,            // step_size 
+        5.,            // step_size_max 
+        0.2,           // min_rate 
+        0.5,           // max_rate 
+        rng_engine,    // rng_engine 
+        false,         // MC_cell_flat_V_prior 
+        0.1,           // min_volume_per_atom 
+        100.            // max_volume_per_atom 
+    );
+
+    model->eval_energy(walker);
+    auto e0 = walker.energy;
+    cout << "Energy before: " << e0 << endl;
+    auto acc = volume_step.run(walker, 0.1, 5.);
+
+    auto e1 = walker.energy;
+    cout << "Accept: " << acc << endl;
+    cout << "Energy after: " << e1 << endl;
+    cout << "try: " << volume_step.get_tried_steps() << std::endl;
+    cout << "acc: " << volume_step.get_accepted_steps() << std::endl;
+
+    assert(acc == 1);
+    if (acc) {
+        assert(walker.positions != positions);
+        assert(walker.cell != cell);
+    }
+
+    assert(
+        not are_close(
+            get_volume(old_cell), 
+            get_volume(walker.cell), 
+            1.e-12
+        )
+    );
+}
+
 int main() {
 
     test_volume_step();
@@ -222,6 +285,8 @@ int main() {
     testStretchStepDriver();
 
     testShearStepDriver();
+
+    test_toy_volume_step();
 
     return 0;
 }

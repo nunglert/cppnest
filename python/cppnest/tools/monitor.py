@@ -4,7 +4,7 @@ from typing import Optional, Union
 import numpy as np
 
 from jaxnest.postprocess import monitor, helpers, expectation
-import parse_output
+from cppnest.tools import parse_output
 
 def load_prop(propfile):
     with open(propfile, "r") as f:

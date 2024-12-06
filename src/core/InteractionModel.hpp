@@ -672,7 +672,8 @@ public:
                 pair_potential_params[0],  // 5, 
                 pair_potential_params[1]  // 2
             ) 
-            + dip_function(r, 
+            + dip_function(
+                r, 
                 pair_potential_params[2],  // 5, 
                 pair_potential_params[3],  // .5, 
                 pair_potential_params[4]  // 0.5
@@ -756,9 +757,7 @@ public:
 
                         if (dr_mag_sq < cutoff_sq) {
                             double dr_mag = std::sqrt(dr_mag_sq);
-                            double E_term;
-
-                            E_term = pair_potential(dr_mag);
+                            double E_term = pair_potential(dr_mag);
 
                             if (i == j) E_term *= 0.5;
                             total_energy += E_term;

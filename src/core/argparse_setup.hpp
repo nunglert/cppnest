@@ -287,6 +287,11 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(10000)
         .scan<'i', int>();
 
+    program.add_argument("--append_walkers")
+        .help("Whether to apend walkers to file or overwrite")
+        .default_value(false)
+        .implicit_value(true);
+
     program.add_argument("--traj_interval")
         .help("Interval for saving samples")
         .default_value(10)

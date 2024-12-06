@@ -112,6 +112,7 @@ int main(int argc, char* argv[]) {
     int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
     int traj_interval = program.get<int>("--traj_interval");
     int snapshot_interval = program.get<int>("--snapshot_interval");
+    bool append_walkers = program.get<bool>("--append_walkers");
     int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     int swap_pool_size = program.get<int>("--swap_pool_size");
     int swap_interval = program.get<int>("--swap_interval");
@@ -238,6 +239,7 @@ int main(int argc, char* argv[]) {
             monitor_accrates_interval,
             traj_interval,
             snapshot_interval,
+            append_walkers,
 
             num_exchange_cycles,
             swap_pool_size,

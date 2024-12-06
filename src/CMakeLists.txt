@@ -104,4 +104,7 @@ cmake_minimum_required(VERSION 3.12)
     # toy
     set(TOY_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/toy)
     add_library(utils INTERFACE)
-    target_include_directories(utils INTERFACE ${CORE_SOURCE_DIR})  
+    target_include_directories(utils INTERFACE ${TOY_SRC_DIR})  
+
+    add_executable(plot_toy ${TOY_SRC_DIR}/plot_toy.cpp)
+    target_link_libraries(plot_toy)
