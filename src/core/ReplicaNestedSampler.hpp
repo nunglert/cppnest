@@ -2,6 +2,9 @@
 #define ReplicaNestedSampler_HPP
 
 #include "NestedSampler.hpp"
+#include "NestedSamplerRejection.hpp"
+#include "NestedSamplerMCMC.hpp"
+#include "ReplicaNestedSampler.hpp"
 #include "ReplicaExchange.hpp"
 #include "MPIHandler.hpp"
 #include <filesystem>
@@ -22,7 +25,7 @@ public:
     shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
-    std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
+    std::vector<NestedSamplerBase> samplers_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
     std::shared_ptr<RNG> rng_; 
     ReplicaExchange exchange_handler; 
@@ -418,71 +421,77 @@ public:
             walker_data_size
         );
 
-        // Initialize each NestedSampler
-        sampler_ = make_unique<NestedSampler>(
-            debug,
-            output_directory_,
-            out_file,
-            traj_file,
-            walker_file,
-            energies_file,
-            debug_file,
+        if (mc == "rejection") {
+            sampler_ = make_unique<RejectionNestedSampler>(
 
-            model,
+            )
+        } else if (mc == "mcmc") {
+            // Initialize each NestedSampler
+            sampler_ = make_unique<NestedSampler>(
+                debug,
+                output_directory_,
+                out_file,
+                traj_file,
+                walker_file,
+                energies_file,
+                debug_file,
 
-            walklength,
-            pressure,
-            step_adjust_factor,
-            n_samples_per_move_type,
-            seed,
-            min_volume_per_atom,
-            max_volume_per_atom,
-            n_walkers,
-            n_atoms,
-            n_parallel,
-            init_min_distance,
-            init_min_volume_per_atom,
-            init_max_volume_per_atom,
-            init_mode,
-            cell_min_aspect_ratio,
+                model,
 
-            // SweepStepDriver parameters
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
-            // VolumeStepDriver parameters
-            volume_ncalls,
-            volume_step_size,
-            volume_step_size_max,
-            volume_min_rate,
-            volume_max_rate,
-            volume_flat_V_prior,
-            // StretchStepDriver parameters
-            stretch_ncalls,
-            stretch_step_size,
-            stretch_step_size_max,
-            stretch_min_rate,
-            stretch_max_rate,
-            // ShearStepDriver parameters
-            shear_ncalls,
-            shear_step_size,
-            shear_step_size_max,
-            shear_min_rate,
-            shear_max_rate,
-            // ToyStepDriver parameters
-            toy_atom_ncalls,
-            toy_volume_ncalls,
+                walklength,
+                pressure,
+                step_adjust_factor,
+                n_samples_per_move_type,
+                seed,
+                min_volume_per_atom,
+                max_volume_per_atom,
+                n_walkers,
+                n_atoms,
+                n_parallel,
+                init_min_distance,
+                init_min_volume_per_atom,
+                init_max_volume_per_atom,
+                init_mode,
+                cell_min_aspect_ratio,
 
-            adjust_stepsize_interval,
-            monitor_accrates_interval,
-            traj_interval,
-            snapshot_interval,
-            append_walkers,
+                // SweepStepDriver parameters
+                sweep_ncalls,
+                sweep_step_size,
+                sweep_step_size_max,
+                sweep_min_rate,
+                sweep_max_rate,
+                // VolumeStepDriver parameters
+                volume_ncalls,
+                volume_step_size,
+                volume_step_size_max,
+                volume_min_rate,
+                volume_max_rate,
+                volume_flat_V_prior,
+                // StretchStepDriver parameters
+                stretch_ncalls,
+                stretch_step_size,
+                stretch_step_size_max,
+                stretch_min_rate,
+                stretch_max_rate,
+                // ShearStepDriver parameters
+                shear_ncalls,
+                shear_step_size,
+                shear_step_size_max,
+                shear_min_rate,
+                shear_max_rate,
+                // ToyStepDriver parameters
+                toy_atom_ncalls,
+                toy_volume_ncalls,
 
-            potential_model
-        );
+                adjust_stepsize_interval,
+                monitor_accrates_interval,
+                traj_interval,
+                snapshot_interval,
+                append_walkers,
+
+                potential_model
+            );
+        }
         *out << "Initialized NestedSampler index " << i << newline; 
 
         sampler_->initializeWalkers();

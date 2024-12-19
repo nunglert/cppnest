@@ -367,6 +367,97 @@ public:
 
 };
 
+class RejectionSampler {
+private:
+    double min_volume_per_atom;
+    double max_volume_per_atom;
+    shared_ptr<LikelihoodModel> model;
+    shared_ptr<RNG> rng_engine;
+
+public:
+
+    RejectionSampler(
+        shared_ptr<LikelihoodModel> model,
+        shared_ptr<RNG> rng_engine,
+        double min_volume_per_atom,
+        double max_volume_per_atom
+    ) 
+    :
+    min_volume_per_atom(min_volume_per_atom),
+    max_volume_per_atom(max_volume_per_atom),
+    model(model),
+    rng_engine(rng_engine)
+    {
+
+    }
+
+    double sample_lattice_parameter() {
+        return rng_engine->random_float_between(
+            min_volume_per_atom, max_volume_per_atom
+        );
+    }
+
+    double sample_distance_fractional() {
+        return rng_engine->random_float();
+    }
+
+    WalkerConfig run(double Emax, int max_iter = 100000) {
+        double a;
+        double d;
+
+        int loop_idx = 0;
+        while (loop_idx < max_iter) {
+            a = sample_lattice_parameter();
+            d = sample_distance_fractional() * a;
+            WalkerConfig walker(a, d);
+            model->eval_energy(walker);
+            if (walker.energy < Emax) {
+                return walker;
+            }
+        }
+
+        throw std::runtime_error("Rejection sampling failed!");
+    }
+
+};
+
+
+class RejectionSamplerHandler {
+
+public:
+    shared_ptr<Logger> out;
+    unique_ptr<RejectionSampler> rej_handler;
+
+    RejectionSamplerHandler(
+        shared_ptr<Logger> out,
+        unique_ptr<RejectionSampler> rej_handler
+    ) 
+    :
+    out(out),
+    rej_handler(std::move(rej_handler))
+    {
+    }
+
+    // Move constructor
+    RejectionSamplerHandler(RejectionSamplerHandler&& other) noexcept
+        : 
+        rej_handler(std::move(other.rej_handler))
+    {
+    }
+
+    // Move assignment operator
+    RejectionSamplerHandler& operator=(RejectionSamplerHandler&& other) noexcept {
+        if (this != &other) {
+            // out = std::move(other.out);
+            rej_handler = std::move(other.rej_handler);
+        }
+        // other.rej_handler = nullptr;
+        // other.ss_handler = nullptr;
+        return *this;
+    }
+
+};
+
 class RandomWalkHandler {
 
 public:
