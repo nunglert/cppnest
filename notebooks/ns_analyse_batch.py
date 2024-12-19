@@ -1,10 +1,11 @@
 import sys
 # sys.path.append("/home/nunglert/code/toyns/python")
-from cppnest.tools import utils
+# from cppnest.tools import utils
 from pathlib import Path
 import argparse
 import subprocess
 import tempfile
+from jaxnest.file_utils import grep
 
 def write_slurm_script_dft(
     file, 
@@ -65,7 +66,7 @@ args = parser.parse_args()
 ns_analyse_path = "/home/nunglert/code/pymatnest/ns_analyse"
 
 out_path = Path(args.path) / "output_data"
-efiles = utils.grep(out_path, "ns\.\d+\.energies")
+efiles = grep(out_path, "ns\.\d+\.energies")
 
 for idx, efile in enumerate(efiles):
     print("Calculating... ", efile)

@@ -79,7 +79,6 @@ def _parse_single_configuration(lines):
     atoms.info['energy'] = energy  # Store the energy in the ASE object info dictionary
     return atoms
 
-
 def parse_configurations(
     filename: Union[str, Path], 
     step: int = 1, 
@@ -130,23 +129,32 @@ def parse_configurations(
     else:
         # Original behavior: read all configurations
         with open(filename, 'r') as file:
-            config_counter = 0  # To keep track of which configuration we are on
+            lines = file.readlines()
 
-            while True:
-                # Read positions section
-                line = file.readline()
-                if not line:
-                    break  # End of file
-                if line.strip() != "Positions":
-                    continue
-
-                # Read the full configuration
-                config = _parse_single_configuration(file)
+        # Ensure alignment of configurations
+        config_counter = 0
+        
+        i = 0
+        while i < len(lines):
+            if lines[i].strip() == "Positions":
+                # Increment configuration counter
                 config_counter += 1
 
-                # Only add the configuration if it is the desired step
+                # Parse only if this configuration matches the step
                 if (config_counter - 1) % step == 0:
+                    # Collect the lines for a single configuration
+                    config_start = i
+                    i += 1  # Move to the next line
+                    while i < len(lines) and lines[i].strip() != "Positions":
+                        i += 1  # Advance until the next "Positions" or EOF
+                    config = _parse_single_configuration(lines[config_start:i])
                     configurations.append(config)
+                else:
+                    # Skip lines until the next configuration
+                    while i < len(lines) and lines[i].strip() != "Positions":
+                        i += 1
+            else:
+                i += 1
 
     return configurations
 

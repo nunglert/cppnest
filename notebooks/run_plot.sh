@@ -6,6 +6,6 @@
 
 export PATH=~/miniconda3/bin:$PATH
 source /opt/ohpc/pub/anaconda3/etc/profile.d/conda.sh
-conda activate cppnest
+conda activate cppjax
 
-python /home/nunglert/code/toyns/python/cppnest/tools/plot_output.py "$@"
+python /home/nunglert/code/jaxns/src/jaxnest/plot/plot_output.py "$@"

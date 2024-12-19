@@ -662,4 +662,114 @@ public:
     }
 };
 
+// Derived class for volume adjustment moves
+class ToyRejectionSampleDriver : public StepDriverBase {
+private:
+    bool MC_cell_flat_V_prior;
+    double min_volume_per_atom;
+    double max_volume_per_atom;
+    shared_ptr<LikelihoodModel> model;
+
+public:
+    ToyRejectionSampleDriver(
+        shared_ptr<LikelihoodModel> model,
+        int n_calls,
+        double step_size,
+        double step_size_max,
+        double min_rate,
+        double max_rate,
+        shared_ptr<RNG> rng_engine,
+        bool MC_cell_flat_V_prior,
+        double min_volume_per_atom,
+        double max_volume_per_atom
+    )
+    : StepDriverBase(
+        n_calls,
+        1,
+        step_size,
+        step_size_max,
+        min_rate,
+        max_rate,
+        rng_engine,
+        "volume"
+    ),
+    MC_cell_flat_V_prior(MC_cell_flat_V_prior),
+    min_volume_per_atom(min_volume_per_atom),
+    max_volume_per_atom(max_volume_per_atom),
+    model(model) {
+
+    }
+
+    double get_volume_toy(const Eigen::Matrix3d& cell) const {
+        return cell(0, 0);
+    }
+
+    Eigen::MatrixXd get_new_cell_positions_toy(
+        const Eigen::MatrixXd& positions,
+        double transform
+    ) const {
+        return positions * transform; 
+    }
+
+    // Helper function to propose a volume step
+    std::tuple<double, double> propose_volume_step(
+        const Eigen::MatrixXd& positions,
+        double step_size,
+        const Eigen::Matrix3d& cell
+    ) const {
+        double dV = step_size * positions.rows() * (rng_engine->random_normal());
+        double orig_V = get_volume_toy(cell);
+        double new_V = std::abs(orig_V + dV);
+        double vol_ratio = new_V / orig_V;
+
+        double transform = std::pow(vol_ratio, 1.0 / 1.);
+
+        double p_accept = MC_cell_flat_V_prior ? 1.0 : std::min(1.0, std::pow(vol_ratio, positions.rows()));
+        return std::make_tuple(p_accept, transform);
+    }
+
+    // Overridden run method to perform the volume step
+    int run(WalkerConfig& walker, double step_size, double Emax) override {
+        auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
+        if (p_accept < rng_engine->random_float()) {
+            update_statistics(0, 1);
+            return 0;
+        }
+
+        double old_energy = walker.energy;
+        auto old_cell = walker.cell;
+        auto old_positions = walker.positions;
+        auto old_volume = walker.volume;
+
+        walker.cell(0,0) *= transform;
+
+        double new_vol = get_volume_toy(walker.cell);
+        bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());
+        bool minvol_crit = new_vol < (min_volume_per_atom * walker.positions.rows());
+
+        auto reject_shape = maxvol_crit || minvol_crit;
+
+        if (reject_shape) {
+            walker.cell = old_cell;
+            update_statistics(0, 1);
+            return 0;
+        }
+
+        walker.positions = get_new_cell_positions_toy(walker.positions, transform);
+        model->eval_energy(walker);
+
+        if (walker.energy >= Emax) {
+            walker.positions = old_positions;
+            walker.cell = old_cell;
+            walker.energy = old_energy;
+            walker.volume = old_volume;
+            update_statistics(0, 1);
+            return 0;
+        } else {
+            update_statistics(1, 1);
+            return 1;
+        }
+    }
+};
+
 #endif // MCMC_HPP

@@ -541,6 +541,26 @@ void test_MCMCHandler_OMP(int n_parallel) {
 
 }
 
+void test_EnergyPerturbation() {
+    std::shared_ptr<RNG> rng_ptr = std::make_shared<RNG>();
+
+    EnergyPerturbation perturbator(rng_ptr, 1e-12, "");
+    double emax, e_in, e_out;
+
+    emax = 0.1;
+    e_in = 0.1;
+    e_out = perturbator.run(e_in, emax);
+    assert((e_out < emax));
+    std::cout << (e_out < emax) << std::endl;
+
+    emax = 100.;
+    e_in = 100.;
+    e_out = perturbator.run(e_in, emax);
+    assert((e_out < emax));
+    std::cout << (e_out < emax) << std::endl;
+
+}
+
 int main() {
     test_MCMCHandler_move_constructor();
 
@@ -558,5 +578,6 @@ int main() {
     test_MCMCHandler_OMP(1);
     test_MCMCHandler_OMP(2);
 
+    test_EnergyPerturbation();
     return 0;
 }

@@ -10,7 +10,60 @@
 #include "Logger.hpp"
 #include "MCMoves.hpp"
 
+class EnergyPerturbation {
+public:
+    EnergyPerturbation(
+        std::shared_ptr<RNG> rng, 
+        double perturbation, 
+        const std::string& prefix = ""
+    )
+        : rng_(rng), perturbation_(perturbation), print_prefix_(prefix) {}
 
+    double run(double energy, double Emax) {
+        if (std::abs(energy) <= 1.0) {
+            return perturbEnergyAdditive(energy, Emax);
+        } else {
+            return perturbEnergyMultiplicative(energy, Emax);
+        }
+    }
+
+private:
+    std::shared_ptr<RNG> rng_;
+    double perturbation_;
+    std::string print_prefix_;
+
+    double draw_randf() {
+        return rng_->random_float_between(-1., 0.);
+    }
+
+    double perturbEnergyAdditive(double energy, double Emax) {
+        double pert = draw_randf() * perturbation_;
+        int n_tries = 0;
+        while (energy + pert >= Emax && n_tries < 100) {
+            pert = draw_randf() * perturbation_;
+            n_tries++;
+        }
+        if (energy + pert >= Emax) {
+            std::cerr << print_prefix_ << "WARNING: failed to do random energy perturbation below Emax "
+                      << energy << " " << Emax << "\n";
+        }
+        return energy + pert;
+    }
+
+    double perturbEnergyMultiplicative(double energy, double Emax) {
+        double pert = 1.0 + draw_randf() * perturbation_;
+        int n_tries = 0;
+        while (energy * pert >= Emax && n_tries < 100) {
+            pert = 1.0 + draw_randf() * perturbation_;
+            n_tries++;
+        }
+        if (energy * pert >= Emax) {
+            std::cerr << print_prefix_ << "WARNING: failed to do random energy perturbation below Emax "
+                      << energy << " " << Emax << "\n";
+        }
+        return energy * pert;
+    }
+};
 
 class StepsizeHandler {
 public:
@@ -175,13 +228,15 @@ public:
     std::vector<double> probabilities;
     int num_steps = 0;
     std::vector<string> step_sequence;
+    std::shared_ptr<EnergyPerturbation> perturbator = nullptr;
 
     MCMCHandler() {}
 
     MCMCHandler(
         shared_ptr<RNG> rng_engine,
         int walklength,
-        int n_parallel
+        int n_parallel,
+        double perturbation = 1e-12
     ) 
     : 
     step_drivers(),
@@ -191,6 +246,12 @@ public:
         if (walklength % n_parallel != 0) {
             throw runtime_error("walklength needs to be divisible by n_parallel!");
         }
+        if (perturbation > 0) {
+            this->perturbator = std::make_shared<EnergyPerturbation>(
+                rng_engine,
+                perturbation
+            );
+        } 
     }
 
     // Move constructor
@@ -247,6 +308,11 @@ public:
 
             // Run the selected step driver
             driver->run(local_walker, driver->step_size, Emax);
+            if (perturbator) {
+                local_walker.energy = perturbator->run(
+                    local_walker.energy, Emax
+                );
+            } 
         }
         return local_walker;
     }

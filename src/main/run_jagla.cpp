@@ -144,7 +144,8 @@ int main(int argc, char* argv[]) {
             interaction_model = make_shared<LennardJonesModel>(
                 program.get<double>("--lj_epsilon"),
                 program.get<double>("--lj_sigma"),
-                program.get<double>("--lj_cutoff")
+                program.get<double>("--lj_cutoff"),
+                program.get<std::string>("--lj_cutoff_type")
             );
         } else if (potential_model == "LAMMPS") {
             interaction_model = make_shared<LennardJonesModelLAMMPS>(

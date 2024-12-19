@@ -337,6 +337,10 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(3.0)
         .scan<'g', double>();
 
+    program.add_argument("--lj_cutoff_type")
+        .help("Lennard-Jones cutoff distance")
+        .default_value("simple");
+
     // Define arguments for Jagla potential parameters with default values
     program.add_argument("--jagla_sigma")
         .help("Jagla potential sigma parameter")

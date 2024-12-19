@@ -1,14 +1,14 @@
 import sys
 
 from jaxnest import file_utils
-from jaxnest.postprocess import helpers
+# from jaxnest.postprocess import helpers
 from jaxnest.postprocess.optimizer import RemoteOptimizationHandler
 
 path = sys.argv[1]
-traj_files = helpers.grep(path, "^ns\.\d+\.traj.extxyz", with_path=True)
+traj_files = file_utils.grep(path, "^ns\.\d+\.traj.extxyz", with_path=True)
 # traj_files = helpers.grep(path, "^ns\.\d+\.full_snap\.\d+\.extxyz", with_path=True)
 # traj_files = [
-#     "/home/nunglert/code/toyns/experiments/mpi_runs/run26_n64_k200_l2000_e1_10/output_data/ns.0.traj.extxyz"
+#     "/home/nunglert/code/toyns/experiments/mpi_runs/run32_n128_k250_l500_e5_100/final_atoms.extxyz"
 # ]
 
 
@@ -34,12 +34,12 @@ handler = RemoteOptimizationHandler(
     stub=False,
     steps=200,
     fmax=0.1,
-    rmax=3.0,
+    rmax=4.,
     nbins=200,
-    every=1,
+    every=10,
     do_steinhardt=True,
     do_optimization=False,
-    do_rdf=True,
+    # do_rdf=True,
 )
 
 handler.run()

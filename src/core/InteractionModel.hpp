@@ -10,6 +10,8 @@
 #include <algorithm>
 #include "StructureUtils.hpp"
 #include "LammpsWrapper.hpp"
+// #include <numbers> c++20...
+#include <math.h>
 
 using namespace std;
 
@@ -363,21 +365,41 @@ public:
     double cutoff;
     double cutoff_sq;
     double E_offset;
+    double mean_field_corr;
+    bool apply_mean_field;
 
     // Constructor
     LennardJonesModel(
-        double epsilon = 1.0, 
-        double sigma = 1.0, 
-        double cutoff = 3.0
+        double eps = 1.0, 
+        double sig = 1.0, 
+        double cut = 3.0,
+        std::string cutoff_type = "simple"
     )
     : 
-    epsilon(4 * epsilon),  // include the factor 4 from LJ energy in epsilon
-    sigma(sigma), 
-    cutoff(cutoff),
-    cutoff_sq(cutoff * cutoff),
+    epsilon(4 * eps),  // include the factor 4 from LJ energy in epsilon
+    sigma(sig), 
+    cutoff(cut),
+    cutoff_sq(cut * cut),
     E_offset(
-         std::pow(sigma / cutoff, 12) -  std::pow(sigma / cutoff, 6)
-    ) {}
+        std::pow(sig / cut, 12) -  std::pow(sig / cut, 6)
+    ),
+    mean_field_corr(
+        8 / 3 * M_PI * eps * std::pow(sig, 3) * (
+            1 / 3 * std::pow(sig / cut, 9) -  std::pow(sig / cut, 3)
+        )
+    )
+    {
+        if (cutoff_type == "mean_field") {
+            this->apply_mean_field = true;
+            this->E_offset = 0;
+        }
+        else if (cutoff_type == "simple") {
+            this->apply_mean_field = false;
+        }
+        else {
+            throw std::runtime_error("Unkown cutoff_type!");
+        }
+    }
 
     double eval_potential_energy(const WalkerConfig &walker) const override {
         return get_potential_energy(walker.positions, walker.cell);
@@ -434,6 +456,10 @@ private:
                     }
                 }
             }
+        }
+
+        if (apply_mean_field) {
+            total_energy += mean_field_corr * N * N / get_volume(cell);
         }
         return total_energy;
     }
