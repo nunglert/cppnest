@@ -22,6 +22,9 @@ def write_slurm_script_dft(
 #SBATCH -J {jobname}
 #SBATCH -n {n_cores}
 #SBATCH --output=prop_out.log        # Output file
+#SBATCH --partition=perform
+
+ulimit -u 40000
 
 source /opt/ohpc/pub/anaconda3/etc/profile.d/conda.sh
 conda activate py38

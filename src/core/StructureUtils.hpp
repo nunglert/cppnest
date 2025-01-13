@@ -103,6 +103,21 @@ public:
             // cout << "walker constructor called" << endl;
         }
 
+    // Constructor for toy system
+    WalkerConfig(double latt_param, double distance) {
+        // Initialize positions as a 2x3 matrix
+        positions = Eigen::MatrixXd::Zero(2, 3); // Start with all zeros
+        positions(1, 0) = distance;             // Set the second row's x-coordinate to the distance
+
+        // Initialize the cell as a diagonal matrix with latt_param at (0, 0)
+        cell = Eigen::Matrix3d::Identity(); // Start with the identity matrix
+        cell(0, 0) = latt_param;            // Set the (0, 0) element to latt_param
+
+        // Calculate the volume (optional, as it's unused here)
+        volume = cell.determinant();
+    }
+
+
     // Copy constructor
     WalkerConfig(const WalkerConfig& other)
         : positions(other.positions), cell(other.cell), energy(other.energy), volume(other.volume) {

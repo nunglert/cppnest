@@ -72,9 +72,9 @@ public:
     // Evaluate total energy including pV term
     void eval_energy(WalkerConfig &walker) const {
         double energy = interactionModel_->eval_potential_energy(walker);
-        if (do_PV > 0) {
             walker.volume = get_volume(walker.cell);
             energy += pressure_ * walker.volume;
+        if (do_PV > 0) {
         }
         walker.energy = energy;
     }
@@ -406,7 +406,10 @@ public:
     }
 
 private:
-    double get_potential_energy(const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell) const {
+    double get_potential_energy(
+        const Eigen::MatrixXd& pos, 
+        const Eigen::Matrix3d& cell
+    ) const {
         int N = pos.rows();
         Eigen::Matrix3d cell_inv = cell.inverse();
         Eigen::MatrixXd pos_l = pos * cell_inv.transpose();
@@ -723,19 +726,6 @@ public:
         return result;
     }
 
-    // double get_potential_energy_(
-    //     const Eigen::MatrixXd& pos, const Eigen::Matrix3d& cell
-    // ) {
-    //     auto latt_param = cell(0,0);
-    //     Eigen::VectorXd positions = pos.col(0);
-    //     VectorXd interaction_dists = center_at_atoms(
-    //         positions, latt_param, cutoff, sc_dim
-    //     );
-    //     VectorXd abs_dists = interaction_dists.cwiseAbs();
-    //     double energy_sum = pair_potential_range(abs_dists).sum();
-    //     return energy_sum;
-    // }
-
     double get_potential_energy(
         const Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell3d
@@ -761,7 +751,7 @@ public:
         double cell_height = cell;
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height));
-        if (n_images > 10) {
+        if (n_images > 20) {
             cout << "WARNING: n_images (epot): " << n_images << endl;
         }
         double total_energy = 0.0;

@@ -17,6 +17,7 @@ bool are_close(double a, double b, double tolerance = 1e-6) {
  * @return The sum of a and b.
  */
 void test_Jagla_eval_energy() {
+    std::cout << "... test_Jagla_eval_energy: "  << std::endl;
     JaglaModel model;
 
     // 
@@ -70,10 +71,12 @@ void test_Jagla_eval_energy() {
  * @return The sum of a and b.
  */
 void test_LJ_eval_energy() {
+    std::cout << "... test_LJ_eval_energy: "  << std::endl;
     LennardJonesModel model(
         1.0,  // epsilon
         1.0,  // sigma
-        3.0   // cutoff
+        3.0,   // cutoff
+        "simple" // cutoff_type
     );
 
     Eigen::MatrixXd pos(4, 3); 
@@ -128,6 +131,20 @@ void test_LJ_eval_energy() {
 
     {
         // Test for a skewed cell
+        Eigen::MatrixXd cell(3, 3);
+        cell << 3, 1, 1,
+                0, 3, 1,
+                0, 0, 3;
+        cell *= 0.5;
+
+        auto walker = WalkerConfig(pos, cell);
+        double energy_skewed = model.eval_potential_energy(walker);
+        std::cout << "Energy: " << energy_skewed << std::endl;
+        assert(are_close(energy_skewed, 32917.903438976326, 1.e-12));
+    }
+
+    {
+        // Test for a random cell
         Eigen::MatrixXd cell(3, 3);
         cell << 3, 1, 1,
                 0, 3, 1,
@@ -209,6 +226,7 @@ void test_move_atom_1(
 
 
 void test_Jagla_move_atom_1() {
+    std::cout << "... test_Jagla_move_atom_1: "  << std::endl;
     auto model = make_shared<JaglaModel>();
 
     // Test for a skewed cell
@@ -229,6 +247,7 @@ void test_Jagla_move_atom_1() {
 }
 
 void test_LJ_move_atom_1() {
+    std::cout << "... test_LJ_move_atom_1: "  << std::endl;
     auto model = make_shared<LennardJonesModel>(
         1.0,  // epsilon
         1.0,  // sigma
@@ -283,13 +302,12 @@ void test_LJ_move_atom_1() {
 int main() {
 
     test_Jagla_eval_energy();
+    
     test_Jagla_move_atom_1();
 
     test_LJ_eval_energy();
+
     test_LJ_move_atom_1();
-
-
-    // compute_energies_file();
 
     return 0;
 }

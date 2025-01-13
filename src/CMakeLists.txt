@@ -33,6 +33,12 @@ cmake_minimum_required(VERSION 3.12)
     add_library(ReplicaNestedSampler INTERFACE)
     target_include_directories(ReplicaNestedSampler INTERFACE ${CORE_SOURCE_DIR})  
 
+    add_library(NestedSamplerRejection INTERFACE)
+    target_include_directories(NestedSamplerRejection INTERFACE ${CORE_SOURCE_DIR})  
+
+    add_library(ReplicaNestedSamplerRejection INTERFACE)
+    target_include_directories(ReplicaNestedSamplerRejection INTERFACE ${CORE_SOURCE_DIR})  
+
     add_library(MCMCHandler INTERFACE)
     target_include_directories(MCMCHandler INTERFACE ${CORE_SOURCE_DIR})  
 
@@ -94,6 +100,9 @@ cmake_minimum_required(VERSION 3.12)
 
     add_executable(run_jagla_replicas_MPI ${MAIN_SRC_DIR}/run_jagla_replicas_MPI.cpp)
     target_link_libraries(run_jagla_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX ${LAMMPS_LIB})
+
+    add_executable(run_rejection_replicas_MPI ${MAIN_SRC_DIR}/run_rejection_replicas_MPI.cpp)
+    target_link_libraries(run_rejection_replicas_MPI ${MPI_LIBRARIES} OpenMP::OpenMP_CXX ${LAMMPS_LIB})
 
     add_executable(run_analyse ${MAIN_SRC_DIR}/run_analyse.cpp)
     add_test(NAME run_analyse COMMAND run_analyse)

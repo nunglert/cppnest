@@ -376,6 +376,11 @@ void setupArgumentParser(argparse::ArgumentParser &program) {
         .default_value(10.0)
         .scan<'g', double>();
 
+    program.add_argument("--max_rejection")
+        .help("Max. number of trials for rejection sampling")
+        .default_value(10000)
+        .scan<'i', int>();
+
 }
 
 #endif // ARGPARSE_SETUP_HPP

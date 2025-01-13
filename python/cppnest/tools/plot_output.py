@@ -10,9 +10,11 @@ import numpy as np
 from ase import Atoms
 from sympy import EX
 
-from cppnest.tools.parse_output import parse_configurations
-from cppnest.tools import utils
-from jaxnest.postprocess import helpers
+# from cppnest.tools.parse_output import parse_configurations
+# from cppnest.tools import utils
+# from jaxnest.postprocess import helpers
+from jaxnest.postprocess.parse_output_cppnest import parse_configurations
+from jaxnest.file_utils import grep
 
 def plot_energy(efile, ax=None, every=1, skiprows=1):
     assert skiprows > 0
@@ -159,10 +161,12 @@ def plot_swap_accs(filename, every=100, ax=None, full_matrix=False):
     if ax is None:
         fig, ax = plt.subplots(figsize=(4, n_runs * 0.5))
 
-    for i in range(n_runs - 1):
+    corr = 0 if full_matrix else 1
+    for i in range(n_runs - corr):
         offset = i * 0.6 * 100
         ax.axhline(offset, lw=0.5, alpha=0.5, c="black")
         ax.plot(x, d[i] + offset) # rates in percent!
+        # ax.plot(x, d[i]) # rates in percent!
 
 
 if __name__=="__main__":
@@ -180,6 +184,12 @@ if __name__=="__main__":
         type=str,
         default=None,
         help="Plot NS summary for a set of NS runs providing their home directory",
+    )
+    parser.add_argument(
+        "--swap_acc_every",
+        type=int,
+        default=10,
+        help="Plot swap acceptances every swap_acc_every-th time",
     )
     parser.add_argument("--convert_trajs", action='store_true')
     parser.add_argument("--plot_monitor", action='store_true')
@@ -218,7 +228,7 @@ if __name__=="__main__":
 
 
         indices = []
-        for epath in helpers.grep(output_path, "\.(\d+)\.energies"):
+        for epath in grep(output_path, "\.(\d+)\.energies"):
             indices.append(int(re.search("\.(\d+)\.", epath).groups()[0]))
         n_runs = len(indices)
 
@@ -258,7 +268,9 @@ if __name__=="__main__":
         
         if args.do_swaps:
             fig, ax = plt.subplots(figsize=(5, n_runs * 0.75))
-            plot_swap_accs(calcpath / "replica_exchange.log", every=10, ax=ax, full_matrix=args.full_matrix)
+            plot_swap_accs(
+                calcpath / "replica_exchange.log", every=args.swap_acc_every, ax=ax, full_matrix=args.full_matrix
+            )
             plt.savefig(calcpath / "replica_exchange_accs.pdf", bbox_inches="tight", dpi=300)
 
     else:
