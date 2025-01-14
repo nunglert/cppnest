@@ -3,6 +3,7 @@
 
 #include <mpi.h>
 #include <vector>
+#include "WalkerConfig.hpp"
 #include "StructureUtils.hpp"
 
 class MPIHandler {

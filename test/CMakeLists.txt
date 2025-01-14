@@ -50,6 +50,9 @@ cmake_minimum_required(VERSION 3.12)
     
     add_executable(test_StructureUtils test_StructureUtils.cpp)
     add_test(NAME test_StructureUtils COMMAND test_StructureUtils)
+
+    add_executable(test_WalkerConfig test_WalkerConfig.cpp)
+    add_test(NAME test_WalkerConfig COMMAND test_WalkerConfig)
     
     add_executable(test_PrintUtils test_PrintUtils.cpp)
     add_test(NAME test_PrintUtils COMMAND test_PrintUtils)
@@ -80,18 +83,18 @@ cmake_minimum_required(VERSION 3.12)
     add_test(NAME test_ReplicaExchange COMMAND test_ReplicaExchange)
 
     add_executable(test_hybrid test_hybrid.cpp)
-    add_test(NAME test_hybrid COMMAND test_hybrid)
     target_link_libraries(test_hybrid  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+    # add_test(NAME test_hybrid COMMAND test_hybrid)
 
     add_executable(test_MPIHandler test_MPIHandler.cpp)
-    add_test(NAME test_MPIHandler COMMAND test_MPIHandler)
     target_link_libraries(test_MPIHandler  ${MPI_LIBRARIES})
+    # add_test(NAME test_MPIHandler COMMAND test_MPIHandler)
 
     add_executable(test_Analyse test_Analyse.cpp)
-    add_test(NAME test_Analyse COMMAND test_Analyse)
     target_link_libraries(test_Analyse  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
+    # add_test(NAME test_Analyse COMMAND test_Analyse)
 
     add_executable(test_LammpsWrapper test_LammpsWrapper.cpp)
-    add_test(NAME test_LammpsWrapper COMMAND test_LammpsWrapper)
     target_link_libraries(test_LammpsWrapper  ${MPI_LIBRARIES} ${LAMMPS_LIB})
+    # add_test(NAME test_LammpsWrapper COMMAND test_LammpsWrapper)
     

@@ -10,6 +10,8 @@
 #include <stdexcept>
 #include <iomanip>
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
+
 
 class EnergiesFileHandler {
 public:

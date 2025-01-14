@@ -22,7 +22,7 @@ def write_slurm_script_dft(
 #SBATCH -J {jobname}
 #SBATCH -n {n_cores}
 #SBATCH --output=prop_out.log        # Output file
-#SBATCH --partition=perform
+# SBATCH --partition=perform
 
 ulimit -u 40000
 

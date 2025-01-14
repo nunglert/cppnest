@@ -17,6 +17,7 @@
 // #include "NestedSampling.hpp"
 #include "InteractionModel.hpp"
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 #include "RNG.hpp"
 #include <type_traits>
 #include <stdexcept>
@@ -271,7 +272,8 @@ public:
         auto old_positions = walker.positions;
         auto old_volume = walker.volume;
 
-        walker.cell = transform * walker.cell;
+        walker.cell = apply_transformation(walker.cell, transform);
+        // walker.cell = transform * walker.cell;
 
         double new_vol = get_volume(walker.cell);
         bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());
@@ -285,7 +287,9 @@ public:
             return 0;
         }
 
-        walker.positions = get_new_cell_positions(walker.cell, old_cell, walker.positions);
+        walker.positions = get_new_cell_positions(
+            walker.cell, old_cell, walker.positions
+        );
         model->eval_energy(walker);
 
         if (walker.energy >= Emax) {
@@ -365,7 +369,8 @@ public:
         auto old_volume = walker.volume;
 
         // Apply the stretch transformation
-        walker.cell = transform * walker.cell;
+        walker.cell = apply_transformation(walker.cell, transform);
+        // walker.cell = transform * walker.cell;
 
         double new_vol = get_volume(walker.cell);
         bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
@@ -453,7 +458,8 @@ public:
         new_cell.row(rnd_vec_ind) += rv1 * v1 + rv2 * v2;
 
         // Compute the transformation matrix
-        Eigen::Matrix3d transform = new_cell * cell.inverse();
+        // Eigen::Matrix3d transform = new_cell * cell.inverse();
+        auto transform = get_cell_transformation(new_cell, cell);
 
         return transform;
     }
@@ -467,7 +473,8 @@ public:
         auto old_positions = walker.positions;
         auto old_volume = walker.volume;
 
-        walker.cell = transform * walker.cell;
+        // walker.cell = transform * walker.cell;
+        walker.cell = apply_transformation(walker.cell, transform);
 
         double new_vol = get_volume(walker.cell);
         bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;

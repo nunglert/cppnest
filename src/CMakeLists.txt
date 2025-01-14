@@ -60,6 +60,9 @@ cmake_minimum_required(VERSION 3.12)
     add_library(StructureOutput INTERFACE)
     target_include_directories(StructureOutput INTERFACE ${CORE_SOURCE_DIR}) 
 
+    add_library(WalkerConfig INTERFACE)
+    target_include_directories(WalkerConfig INTERFACE ${CORE_SOURCE_DIR}) 
+
     add_library(Logger INTERFACE)
     target_include_directories(Logger INTERFACE ${CORE_SOURCE_DIR})  
 

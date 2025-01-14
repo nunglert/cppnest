@@ -20,6 +20,7 @@
 #include "InteractionModel.hpp"
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 #include "MCMoves.hpp"
 #include "PrintUtils.hpp"
 #include "WalkerInitialization.hpp"

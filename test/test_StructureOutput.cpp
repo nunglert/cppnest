@@ -124,17 +124,22 @@ void testSaveAndLoad() {
 
 void testSaveWalker() {
     // Create some test data for WalkerConfig
-    Eigen::MatrixXd positions(3, 3);
-    positions << 0.0, 0.0, 0.0,
-                 1.0, 1.0, 1.0,
-                 2.0, 2.0, 2.0;
-    
-    Eigen::Matrix3d cell;
-    cell << 1.0, 0.0, 0.0,
-            0.0, 1.0, 0.0,
-            0.0, 0.0, 1.0;
-    
-    double energy = 42.0;
+    Eigen::MatrixXd positions(8, 3); 
+    positions << 0.74029780, 1.55277327, 3.61056249,
+            0.00000000, 1.55057294, 0.00000000,
+            0.74029780, 3.10334622, 4.37018639,
+            -0.00000000, 2.58722202, 0.00000000,
+            0.74029780, 0.51612420, 3.61056249,
+            1.48059560, 2.06889748, 0.75962390,
+            2.22089341, 3.10334622, 0.44389694,
+            -0.00000000,-0.00000000, 4.05445943;
+
+    Eigen::MatrixXd cell(3, 3);
+    cell << 1.4805956067935, 2.0688974790913504, 0.0, 
+            0.0, 2.0688974790913504, 2.40704166254375, 
+            1.4805956067935, 0.0, 2.40704166254375;
+
+    double energy = -62.013516137477865;
 
     // Create a WalkerConfig object
     WalkerConfig walker(positions, cell);

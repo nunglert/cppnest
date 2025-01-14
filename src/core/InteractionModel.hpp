@@ -9,6 +9,7 @@
 #include <random>
 #include <algorithm>
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 #include "LammpsWrapper.hpp"
 // #include <numbers> c++20...
 #include <math.h>
@@ -155,19 +156,18 @@ public:
         const Eigen::Matrix3d& cell
     ) const {
         
+        auto cell_loc = cell;
+        auto cell_loc_transpose = cell_loc.transpose();
         int N = pos.rows();
-        Eigen::Matrix3d cell_inv = cell.inverse();  // Inverse of the cell matrix
-
-        // Transform positions into lattice coordinates (row-wise transformation)
-        Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  // N x 3 positions in lattice coordinates
+        auto pos_l = get_scaled_from_cartesian(pos, cell);
 
         // Compute the number of periodic images based on the cutoff distance and cell height
         Eigen::Vector3d cell_height;
         Eigen::Vector3d v_norm_hat;
 
         for (int i = 0; i < 3; ++i) {
-            v_norm_hat = cell.row((i + 1) % 3).cross(cell.row((i + 2) % 3)).normalized();  // Update for row-wise storage
-            cell_height(i) = std::abs(cell.row(i).dot(v_norm_hat));
+            v_norm_hat = cell_loc.row((i + 1) % 3).cross(cell_loc.row((i + 2) % 3)).normalized();  // Update for row-wise storage
+            cell_height(i) = std::abs(cell_loc.row(i).dot(v_norm_hat));
         }
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
@@ -192,7 +192,7 @@ public:
                             dr_l(1) += static_cast<double>(dj2);
                             dr_l(2) += static_cast<double>(dj3);
 
-                            Eigen::Vector3d dr = cell * dr_l;  // Real-space displacement
+                            Eigen::Vector3d dr = cell_loc_transpose * dr_l; 
                             double dr_mag_sq = dr.squaredNorm();
 
                             if (dr_mag_sq < cutoff_sq) {
@@ -227,17 +227,21 @@ public:
         const Eigen::Vector3d& d_pos, 
         double dEmax
     ) override {
+        auto cell_loc = cell;
+        auto cell_loc_transpose = cell_loc.transpose();
         int N = pos.rows();
-        Eigen::Matrix3d cell_inv = cell.inverse();  // Inverse of the cell matrix
-        Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  // Transform positions into lattice coordinates
-        Eigen::Vector3d d_pos_l = cell_inv * d_pos;  // Transform displacement into lattice coordinates
+        auto pos_l = get_scaled_from_cartesian(pos, cell);
+
+        // Eigen::Matrix3d cell_inv = cell_loc.inverse(); 
+        // Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  
+        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;  
 
         // Set up periodic boundary conditions
         Eigen::Vector3d cell_height;
         Eigen::Vector3d v_norm_hat;
         for (int i = 0; i < 3; ++i) {
-            v_norm_hat = cell.row((i + 1) % 3).cross(cell.row((i + 2) % 3)).normalized();  // Update for row-wise storage
-            cell_height(i) = std::abs(cell.row(i).dot(v_norm_hat));
+            v_norm_hat = cell_loc.row((i + 1) % 3).cross(cell_loc.row((i + 2) % 3)).normalized();  // Update for row-wise storage
+            cell_height(i) = std::abs(cell_loc.row(i).dot(v_norm_hat));
         }
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
@@ -272,9 +276,8 @@ public:
                         drp_l(1) += static_cast<double>(dj2);
                         drp_l(2) += static_cast<double>(dj3);
 
-                        Eigen::Vector3d dr = cell * dr_l;   // Real-space displacement
-                        Eigen::Vector3d drp = cell * drp_l; // Real-space displacement after perturbation
-
+                        Eigen::Vector3d dr = cell_loc_transpose * dr_l;  
+                        Eigen::Vector3d drp = cell_loc_transpose * drp_l;
                         double dr_mag_sq = dr.squaredNorm();
                         double drp_mag_sq = drp.squaredNorm();
 
@@ -292,7 +295,8 @@ public:
                                 dE -= (w_r - (w_r - w_a) * (dr_mag - sigma) / (d_a - sigma));
                             }
                         }
-
+// Real-space displacement
+// Real-space displacement after perturbation
                         if (drp_mag_sq < cutoff_sq) {
                             double drp_mag = std::sqrt(drp_mag_sq);
                             if (drp_mag <= sigma) {
@@ -410,17 +414,19 @@ private:
         const Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell
     ) const {
+        auto cell_loc = cell;
+        auto cell_loc_transpose = cell_loc.transpose();
         int N = pos.rows();
-        Eigen::Matrix3d cell_inv = cell.inverse();
-        Eigen::MatrixXd pos_l = pos * cell_inv.transpose();
+        auto pos_l = get_scaled_from_cartesian(pos, cell);
+
 
         // Compute number of periodic images based on cutoff
         Eigen::Vector3d cell_height;
         Eigen::Vector3d v_norm_hat;
 
         for (int i = 0; i < 3; ++i) {
-            v_norm_hat = cell.row((i + 1) % 3).cross(cell.row((i + 2) % 3)).normalized();  // Update for row-wise storage
-            cell_height(i) = std::abs(cell.row(i).dot(v_norm_hat));
+            v_norm_hat = cell_loc.row((i + 1) % 3).cross(cell_loc.row((i + 2) % 3)).normalized();  // Update for row-wise storage
+            cell_height(i) = std::abs(cell_loc.row(i).dot(v_norm_hat));
         }
         int n_images = static_cast<int>(
             std::ceil(cutoff / cell_height.minCoeff())
@@ -445,7 +451,7 @@ private:
                             dr_l(0) += static_cast<double>(dj1);
                             dr_l(1) += static_cast<double>(dj2);
                             dr_l(2) += static_cast<double>(dj3);
-                            Eigen::Vector3d dr = cell * dr_l;
+                            Eigen::Vector3d dr = cell_loc_transpose * dr_l;
                             double dr_mag_sq = dr.squaredNorm();
 
                             if (dr_mag_sq < cutoff_sq) {
@@ -462,7 +468,7 @@ private:
         }
 
         if (apply_mean_field) {
-            total_energy += mean_field_corr * N * N / get_volume(cell);
+            total_energy += mean_field_corr * N * N / get_volume(cell_loc);
         }
         return total_energy;
     }
@@ -521,17 +527,21 @@ private:
         const Eigen::Vector3d& d_pos,              // Displacement vector
         double dEmax                               // Maximum allowed energy change for move acceptance
     ) override {
+        auto cell_loc = cell;
+        auto cell_loc_transpose = cell_loc.transpose();
         int N = pos.rows();
-        Eigen::Matrix3d cell_inv = cell.inverse();
-        Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  // Convert to lattice coordinates
-        Eigen::Vector3d d_pos_l = cell_inv * d_pos;          // Displacement in lattice coordinates
+        auto pos_l = get_scaled_from_cartesian(pos, cell);
+
+        // Eigen::Matrix3d cell_inv = cell_loc.inverse(); 
+        // Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  
+        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;  
 
         // Determine the number of periodic images
         Eigen::Vector3d cell_height;
         Eigen::Vector3d v_norm_hat;
         for (int i = 0; i < 3; ++i) {
-            v_norm_hat = cell.row((i + 1) % 3).cross(cell.row((i + 2) % 3)).normalized();  // Update for row-wise storage
-            cell_height(i) = std::abs(cell.row(i).dot(v_norm_hat));
+            v_norm_hat = cell_loc.row((i + 1) % 3).cross(cell_loc.row((i + 2) % 3)).normalized();  // Update for row-wise storage
+            cell_height(i) = std::abs(cell_loc.row(i).dot(v_norm_hat));
         }
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
@@ -566,8 +576,8 @@ private:
                         drp_l(1) += static_cast<double>(dj2);
                         drp_l(2) += static_cast<double>(dj3);
 
-                        Eigen::Vector3d dr = cell * dr_l;
-                        Eigen::Vector3d drp = cell * drp_l;
+                        Eigen::Vector3d dr = cell_loc_transpose * dr_l;  
+                        Eigen::Vector3d drp = cell_loc_transpose * drp_l;
                         double dr_mag_sq = dr.squaredNorm();
                         double drp_mag_sq = drp.squaredNorm();
 

@@ -58,6 +58,29 @@ void test_Jagla_eval_energy() {
         std::cout << "Energy: " << energy_skewed << std::endl;
         assert(are_close(energy_skewed, -0.4021239263761164, 1.e-12));
     }
+
+    {
+        // Test for a skewed cell
+        Eigen::MatrixXd pos(8, 3); 
+        pos << 0.74029780, 1.55277327, 3.61056249,
+                0.00000000, 1.55057294, 0.00000000,
+                0.74029780, 3.10334622, 4.37018639,
+                -0.00000000, 2.58722202, 0.00000000,
+                0.74029780, 0.51612420, 3.61056249,
+                1.48059560, 2.06889748, 0.75962390,
+                2.22089341, 3.10334622, 0.44389694,
+                -0.00000000,-0.00000000, 4.05445943;
+
+        Eigen::MatrixXd cell(3, 3);
+        cell << 1.4805956067935, 2.0688974790913504, 0.0, 
+                0.0, 2.0688974790913504, 2.40704166254375, 
+                1.4805956067935, 0.0, 2.40704166254375;
+
+        // cell.transposeInPlace();
+        double energy_skewed = model.get_potential_energy(pos, cell);
+        std::cout << "Energy: " << energy_skewed << std::endl;
+        assert(are_close(energy_skewed, -62.013516137477865, 1.e-12));
+    }
 }
 
 
@@ -112,7 +135,7 @@ void test_LJ_eval_energy() {
         auto walker = WalkerConfig(pos, cell);
         double energy_skewed = model.eval_potential_energy(walker);
         std::cout << "Energy: " << energy_skewed << std::endl;
-        assert(are_close(energy_skewed, -1.8224776565781093, 1.e-12));
+        assert(are_close(energy_skewed, -1.5272809638050646, 1.e-12));
     }
 
     {
@@ -130,20 +153,6 @@ void test_LJ_eval_energy() {
     }
 
     {
-        // Test for a skewed cell
-        Eigen::MatrixXd cell(3, 3);
-        cell << 3, 1, 1,
-                0, 3, 1,
-                0, 0, 3;
-        cell *= 0.5;
-
-        auto walker = WalkerConfig(pos, cell);
-        double energy_skewed = model.eval_potential_energy(walker);
-        std::cout << "Energy: " << energy_skewed << std::endl;
-        assert(are_close(energy_skewed, 32917.903438976326, 1.e-12));
-    }
-
-    {
         // Test for a random cell
         Eigen::MatrixXd cell(3, 3);
         cell << 3, 1, 1,
@@ -154,7 +163,7 @@ void test_LJ_eval_energy() {
         auto walker = WalkerConfig(pos, cell);
         double energy_skewed = model.eval_potential_energy(walker);
         std::cout << "Energy: " << energy_skewed << std::endl;
-        assert(are_close(energy_skewed, 32917.903438976326, 1.e-12));
+        assert(are_close(energy_skewed, 17224.871695247894, 1.e-12));
     }
 }
 

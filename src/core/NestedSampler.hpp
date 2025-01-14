@@ -16,6 +16,7 @@
 #include <omp.h>
 #include "MCMCHandler.hpp"
 #include "StructureOutput.hpp"
+#include "WalkerConfig.hpp"
 #include "InteractionModel.hpp"
 #include "RNG.hpp"
 #include "StructureUtils.hpp"

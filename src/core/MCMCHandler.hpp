@@ -7,6 +7,7 @@
 #include <algorithm>
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 #include "Logger.hpp"
 #include "MCMoves.hpp"
 
