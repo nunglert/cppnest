@@ -18,8 +18,8 @@ WalkerConfig CreateTestWalkerConfig() {
     positions << 1.0, 2.0, 3.0,
                  4.0, 5.0, 6.0;
     Eigen::Matrix3d cell;
-    cell << 1.0, 0.0, 0.0,
-            0.0, 1.0, 0.0,
+    cell << 1.0, 2.0, 2.0,
+            0.0, 1.0, 0.5,
             0.0, 0.0, 1.0;
     double energy = 10.0;
     return WalkerConfig{positions, cell, energy};
@@ -175,7 +175,10 @@ void testSaveAndLoadMultipleConfigs() {
     std::string filename = "test_multiple_configs.txt";
     StructureOutput output(filename);
 
-    std::vector<WalkerConfig> walkers = {CreateTestWalkerConfig(), CreateTestWalkerConfig()};
+    std::vector<WalkerConfig> walkers = {
+        CreateTestWalkerConfig(), 
+        CreateTestWalkerConfig()
+    };
     output.saveWalkerConfigs(walkers, filename);
 
     std::vector<WalkerConfig> loadedConfigs = loadWalkerConfigs(filename);
@@ -190,7 +193,7 @@ void testSaveAndLoadMultipleConfigs() {
     std::cout << "testSaveAndLoadMultipleConfigs passed." << std::endl;
 
     // Clean up
-    std::remove(filename.c_str());
+    // std::remove(filename.c_str());
 }
 
 

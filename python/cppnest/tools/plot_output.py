@@ -13,7 +13,8 @@ from sympy import EX
 # from cppnest.tools.parse_output import parse_configurations
 # from cppnest.tools import utils
 # from jaxnest.postprocess import helpers
-from jaxnest.postprocess.parse_output_cppnest import parse_configurations
+# from jaxnest.postprocess.parse_output_cppnest import parse_configurations
+from cppnest.tools.parse_output import parse_configurations
 from jaxnest.file_utils import grep
 
 def plot_energy(efile, ax=None, every=1, skiprows=1):

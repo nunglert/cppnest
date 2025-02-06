@@ -7,6 +7,9 @@ def _parse_single_configuration(lines):
     """
     Helper function to parse a single configuration from a list of strings.
     
+    Reads the cell matrix line by line, so each cell vector corresponds to a 
+    row, giving C.T as required for ase. 
+    
     Parameters:
     - lines: A list of strings representing the file content.
     
