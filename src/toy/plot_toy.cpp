@@ -78,16 +78,17 @@ void compute_pot(
 }
 
 int main() {    
-    std::vector<double> params{5., 6., 5., .5, 0.5, 3., 1., 0.1};
-
+    //                         s_rep h_rep mu_2 eps_2 s_2  mu_1 eps_1 s_1
+    std::vector<double> params{5.,   6.,   5.,  .0,   0.5, 3.,  1.,   0.1};
+ 
     auto model = std::make_shared<ToyModel>(
-        10, params
+        4, params
     );
     
     compute_pes(
         model,
         1000,
-        5.,
+        4.,
         fs::path("."),
         std::string("label")
     );
@@ -95,7 +96,7 @@ int main() {
     compute_pot(
         model,
         1000,
-        10.,
+        4.,
         fs::path("."),
         std::string("label")
     );

@@ -15,6 +15,7 @@
 #include <filesystem>
 #include "Logger.hpp"
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 
 namespace fs = std::filesystem;
 

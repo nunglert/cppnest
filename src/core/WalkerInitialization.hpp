@@ -8,7 +8,7 @@
 #include <algorithm>
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
-
+#include "WalkerConfig.hpp"
 
 Eigen::MatrixXd fractionalToCartesian(const Eigen::MatrixXd& fractional_positions, const Eigen::Matrix3d& cell) {
     // Convert fractional coordinates to Cartesian coordinates using the cell matrix

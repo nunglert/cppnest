@@ -3,7 +3,8 @@
 #include <vector>
 #include <cassert>
 #include "MPIHandler.hpp"
-#include "StructureUtils.hpp" // Make sure WalkerConfig is correctly defined here
+#include "StructureUtils.hpp"
+// #include "WalkerConfig.hpp"
 
 void runMPIHandlerTests() {
     int mpi_rank, mpi_size;

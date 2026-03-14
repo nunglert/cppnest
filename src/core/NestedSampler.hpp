@@ -16,6 +16,7 @@
 #include <omp.h>
 #include "MCMCHandler.hpp"
 #include "StructureOutput.hpp"
+#include "WalkerConfig.hpp"
 #include "InteractionModel.hpp"
 #include "RNG.hpp"
 #include "StructureUtils.hpp"
@@ -580,11 +581,11 @@ public:
         // Store the worst walker for sampling
         sample_energies_.push_back(emax_);
 
-        if (iterations_ % snapshot_interval_ == 0) {
-            structure_output_->saveWalkerConfigs(
-                walkers_, walker_file, append_walkers_
-            );
-        }
+        // if (iterations_ % snapshot_interval_ == 0) {
+        //     structure_output_->saveWalkerConfigs(
+        //         walkers_, walker_file, append_walkers_
+        //     );
+        // }
         if (iterations_ % traj_interval_ == 0) {
             structure_output_->saveWalkerConfig(walkers_[worst_index]);
         }
@@ -639,6 +640,12 @@ public:
             //     walk_end - walk_start
             // ).count();
             // walk_timings[i] = walk_time;
+        }
+
+        if (iterations_ % snapshot_interval_ == 0) {
+            structure_output_->saveWalkerConfigs(
+                walkers_, walker_file, append_walkers_
+            );
         }
 
         if (debug) {

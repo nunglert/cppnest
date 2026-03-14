@@ -6,6 +6,7 @@
 #include <memory>
 #include <random>
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 #include "RNG.hpp"
 #include "Logger.hpp"
 

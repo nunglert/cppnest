@@ -7,6 +7,9 @@ def _parse_single_configuration(lines):
     """
     Helper function to parse a single configuration from a list of strings.
     
+    Reads the cell matrix line by line, so each cell vector corresponds to a 
+    row, giving C.T as required for ase. 
+    
     Parameters:
     - lines: A list of strings representing the file content.
     
@@ -41,7 +44,7 @@ def _parse_single_configuration(lines):
     cell = np.zeros((3, 3))
     for i in range(3):
         cell[i] = np.array([float(x) for x in next(lines).strip().split()])
-    cell = cell.T
+    # cell = cell.T
 
     # Read energy section
     line = next(lines).strip()

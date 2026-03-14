@@ -22,6 +22,9 @@ def write_slurm_script_dft(
 #SBATCH -J {jobname}
 #SBATCH -n {n_cores}
 #SBATCH --output=prop_out.log        # Output file
+# SBATCH --partition=perform
+
+ulimit -u 40000
 
 source /opt/ohpc/pub/anaconda3/etc/profile.d/conda.sh
 conda activate py38
@@ -37,6 +40,13 @@ parser.add_argument(
     "--path",
     type=str,
     help="Path of batch NS run",
+)
+
+parser.add_argument(
+    "--tag",
+    default="prop",
+    type=str,
+    help="name of prop files written",
 )
 
 parser.add_argument(
@@ -75,7 +85,7 @@ for idx, efile in enumerate(efiles):
         write_slurm_script_dft(
             fp, 
             efile, 
-            out_path / f"ns.{idx}.prop", 
+            out_path / f"ns.{idx}.{args.tag}", 
             ns_analyse_path, 
             f"prop_{idx}", 
             n_cores=10,

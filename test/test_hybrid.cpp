@@ -6,6 +6,7 @@
 #include <random>
 #include <chrono>  // For timing
 #include "StructureUtils.hpp"
+#include "WalkerConfig.hpp"
 
 using namespace std;
 using namespace std::chrono;  // Use the chrono namespace for convenience
