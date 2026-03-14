@@ -431,6 +431,12 @@ public:
         return rng_engine->random_float();
     }
 
+    double sample_distance() {
+        return rng_engine->random_float_between(
+            0, max_volume_per_atom
+        );
+    }
+
     WalkerConfig run(double Emax) {
         double a;
         double d;
@@ -449,6 +455,26 @@ public:
 
         throw std::runtime_error("Rejection sampling failed!");
     }
+
+    // WalkerConfig run(double Emax) {
+    //     double a;
+    //     double d;
+
+    //     int loop_idx = 0;
+    //     while (loop_idx < max_rejection) {
+    //         a = sample_lattice_parameter();
+    //         d = sample_lattice_parameter();
+    //         // d = sample_distance_fractional() * a;
+    //         WalkerConfig walker(a, d);
+    //         model->eval_energy(walker);
+    //         if (walker.energy < Emax) {
+    //             return walker;
+    //         }
+    //         loop_idx += 1;
+    //     }
+
+    //     throw std::runtime_error("Rejection sampling failed!");
+    // }
 
 };
 

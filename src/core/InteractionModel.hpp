@@ -690,7 +690,10 @@ private:
 public:
     ToyModel(
         double cutoff,
-        vector<double> pair_potential_params = {5., 2., 5., .5, 0.5, 3., 1., 0.1}
+        vector<double> pair_potential_params = {
+            5.,     2.,     5.,     .5,     0.5,    3.,     1.,     0.1
+        //  s_rep   h_rep   mu_2    eps_2   s_2     mu_1    eps_1   s_1
+        }
     )
     :
     cutoff{cutoff},
@@ -753,10 +756,16 @@ public:
     ) const {
         
         int N = pos.size();
-        Eigen::VectorXd positions = pos.col(0);
-
         double cell_inv = 1. / cell;  // Inverse of the cell matrix
-        Eigen::VectorXd pos_l = positions * cell_inv;  // N x 3 positions in lattice coordinates
+        
+        Eigen::VectorXd positions(2);
+        if (N == 1) {
+            positions << pos(0), 0;
+            N = 2;
+        } else {
+            positions = pos;
+        }
+        Eigen::VectorXd pos_l = positions * cell_inv; 
 
         double cell_height = cell;
 

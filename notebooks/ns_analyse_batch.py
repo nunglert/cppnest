@@ -43,6 +43,13 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "--tag",
+    default="prop",
+    type=str,
+    help="name of prop files written",
+)
+
+parser.add_argument(
     "-M", "--T_min",
     type=float,
     required=True,
@@ -78,7 +85,7 @@ for idx, efile in enumerate(efiles):
         write_slurm_script_dft(
             fp, 
             efile, 
-            out_path / f"ns.{idx}.prop", 
+            out_path / f"ns.{idx}.{args.tag}", 
             ns_analyse_path, 
             f"prop_{idx}", 
             n_cores=10,

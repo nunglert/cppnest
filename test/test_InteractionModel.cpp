@@ -287,11 +287,28 @@ void test_LJ_move_atom_1() {
         cell *= 1.;
         test_move_atom_1(model, pos0, cell);
     }
-
-    
-
 }
 
+
+
+void test_toy() {
+    std::cout << "... test_toy: "  << std::endl;
+    auto model = make_shared<ToyModel>(4.);
+
+    double cell = 5.;
+    Eigen::VectorXd pos1(1);
+    pos1 << 2;
+    auto energy_1 = model->get_potential_energy_1d(pos1, cell);
+    
+    Eigen::VectorXd pos2(2);
+    pos2 << 0, 2;
+    auto energy_2 = model->get_potential_energy_1d(pos2, cell);
+    
+
+    std::cout << energy_1 << std::endl;
+    std::cout << energy_2 << std::endl;
+    assert(are_close(energy_1, energy_2));
+}
 // void compute_energies_file() {
 //     JaglaModel model(0.);
 
@@ -317,6 +334,8 @@ int main() {
     test_LJ_eval_energy();
 
     test_LJ_move_atom_1();
+
+    test_toy();
 
     return 0;
 }

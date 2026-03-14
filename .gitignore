@@ -56,3 +56,4 @@ experiments
 
 __pycache__
 *.egg-info
+.qodo
