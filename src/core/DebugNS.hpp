@@ -204,7 +204,7 @@ public:
     tried(n_parallel, n_steps)
     {
         if (filename == "" && filename_extended == "") {
-            throw runtime_error("Can not print both extended and short to stdout!");
+            throw std::runtime_error("Can not print both extended and short to stdout!");
         }
     }
 
@@ -251,7 +251,7 @@ public:
     }
 
     void print_iteration(Logger &log, int i_ns_step) {
-        log << create_centered_x(to_string(i_ns_step), width * (n_walkers + 1), '-') << newline;
+        log << create_centered_x(std::to_string(i_ns_step), width * (n_walkers + 1), '-') << newline;
         iteration += 1;
     }
 
@@ -340,8 +340,8 @@ public:
     }
 
     void print_random_walks_extended(
-        std::vector<int> walk_indices, 
-        std::vector<std::vector<string>> step_sequences
+        std::vector<int> walk_indices,
+        std::vector<std::vector<std::string>> step_sequences
     ) {
         print_walk_indices(file_extended_, walk_indices);
 
@@ -369,9 +369,9 @@ public:
     }
 
     void print_random_walks(
-        std::vector<int> walk_indices, 
-        std::vector<std::vector<string>> step_sequences
-    ) { 
+        std::vector<int> walk_indices,
+        std::vector<std::vector<std::string>> step_sequences
+    ) {
         print_random_walks_short(walk_indices);
         print_random_walks_extended(walk_indices, step_sequences);
     }

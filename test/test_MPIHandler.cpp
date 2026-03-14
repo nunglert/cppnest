@@ -6,6 +6,8 @@
 #include "StructureUtils.hpp"
 // #include "WalkerConfig.hpp"
 
+using namespace std;
+
 void runMPIHandlerTests() {
     int mpi_rank, mpi_size;
     MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);

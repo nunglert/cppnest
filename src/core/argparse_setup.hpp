@@ -12,8 +12,7 @@
 #include <string>
 #include <argparse.hpp>
 
-using namespace std;
-namespace fs = filesystem;
+namespace fs = std::filesystem;
 
 
 // Function to parse a comma-separated string into a vector of doubles

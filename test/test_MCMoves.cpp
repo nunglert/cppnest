@@ -15,6 +15,8 @@
 #include "InteractionModel.hpp"
 #include "test_data.hpp"
 
+using namespace std;
+
 bool are_close(double a, double b, double tolerance = 1e-6) {
     return std::abs(a - b) < tolerance;
 }

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.12)
 # define project metadata
 
     project(TOY_NESTED_SAMPLING LANGUAGES CXX
-                    DESCRIPTION "experimens")
+                    DESCRIPTION "experiments")
 
 # setting required language standard
 
@@ -69,14 +69,6 @@ cmake_minimum_required(VERSION 3.12)
     set(THREADS_PREFER_PTHREAD_FLAG ON)
     find_package(Threads REQUIRED)
 
-    # set(HIGHFIVE_FIND_HDF5 On)
-    # find_package(HighFive REQUIRED)
-    
-    # set(CMAKE_PREFIX_PATH {CMAKE_CURRENT_SOURCE_DIR}/dump/hdf5-v1.14.0)
-    # find_package(HDF5 REQUIRED)
-    # add_library(HighFive INTERFACE)
-    # # target_link_libraries(HighFive)
-    # target_include_directories(HighFive INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/external/HighFive/include)
 
 # enable CTest
 
@@ -112,13 +104,25 @@ cmake_minimum_required(VERSION 3.12)
     include_directories(${CMAKE_SOURCE_DIR}/include/extxyz/libextxyz)
     include_directories(/usr/include)
 
-    # find_package(LAMMPS REQUIRED)
-    set(LAMMPS_DIR /home/nunglert/code/lammps-mace/lammps/build)
-    find_library(LAMMPS_LIB lammps PATHS ${LAMMPS_DIR} NO_DEFAULT_PATH REQUIRED)
-    include_directories(/home/nunglert/code/lammps-mace/lammps/src)
+    # LAMMPS support (optional)
+    option(USE_LAMMPS "Enable LAMMPS integration" OFF)
+    if(USE_LAMMPS)
+        set(LAMMPS_DIR "" CACHE PATH "Path to LAMMPS build directory")
+        find_library(LAMMPS_LIB lammps PATHS ${LAMMPS_DIR} NO_DEFAULT_PATH)
+        if(LAMMPS_LIB)
+            message(STATUS "Found LAMMPS: ${LAMMPS_LIB}")
+            include_directories(${LAMMPS_DIR}/../src)
+            add_compile_definitions(USE_LAMMPS)
+        else()
+            message(WARNING "USE_LAMMPS is ON but LAMMPS library not found at ${LAMMPS_DIR}")
+            set(USE_LAMMPS OFF)
+        endif()
+    else()
+        message(STATUS "LAMMPS support disabled")
+        set(LAMMPS_LIB "")
+    endif()
 
     add_subdirectory(src)
-    add_subdirectory(experiments)
     add_subdirectory(test)
     # add_subdirectory(python/bindings)
 

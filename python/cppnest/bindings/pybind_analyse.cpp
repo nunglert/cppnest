@@ -5,7 +5,7 @@
 namespace py = pybind11;
 
 // Single PYBIND11_MODULE block
-PYBIND11_MODULE(pybind_analyse, m) {
+PYBIND11_MODULE(_pybind_analyse, m) {
     m.doc() = "Pybind11 wrapper for the Analyse module";
 
     // Expose the Metadata struct
@@ -30,7 +30,8 @@ PYBIND11_MODULE(pybind_analyse, m) {
     // Expose the Analyser class
     py::class_<Analyser>(m, "Analyser")
         .def(py::init<const Metadata&, const std::vector<double>&, const std::vector<double>&>())
-        .def("compute_temperature_range", &Analyser::compute_temperature_range);
+        .def("compute_temperature_range", &Analyser::compute_temperature_range,
+             py::arg("T_min"), py::arg("dT"), py::arg("n_T"), py::arg("verbose") = false);
 
     // Expose free functions
     m.def("parse_energy_file", &parse_energy_file, "Parse an energy file and return metadata, energies, and volumes.");

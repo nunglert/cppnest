@@ -25,49 +25,20 @@
 #include "WalkerInitialization.hpp"
 #include "Logger.hpp"
 #include "DebugNS.hpp"
+#include "NSUtils.hpp"
 #include "utils.hpp"
 
 namespace fs = std::filesystem;
-
-std::string getCurrentTimestamp() {
-    auto now = std::chrono::system_clock::now();  // Get current time
-    std::time_t current_time = std::chrono::system_clock::to_time_t(now);  // Convert to time_t
-    std::tm* local_time = std::localtime(&current_time);  // Convert to local time
-
-    std::ostringstream oss;
-    oss << std::put_time(local_time, "%Y-%m-%d %H:%M:%S");  // Format: YYYY-MM-DD HH:MM:SS
-    return oss.str();
-}
-
-
-template<typename T>
-std::string format_arg(const std::string& name, const T& val) {
-    std::ostringstream oss;
-    oss << std::left << std::setw(30) << name 
-        << std::left << std::setw(30) << val;
-    return oss.str();
-}
-
-
-std::vector<double> extractWalkerEnergies(const std::vector<WalkerConfig>& walkers) {
-    std::vector<double> walker_energies(walkers.size());
-    std::transform(walkers.begin(), walkers.end(), walker_energies.begin(),
-                   [](const WalkerConfig& walker) { return walker.energy; });
-
-    return walker_energies;
-}
 
 class NestedSampler {
 public:
     fs::path working_dir_;
     std::shared_ptr<Logger> out;
-    string walker_file;
+    std::string walker_file;
     std::shared_ptr<StructureOutput> structure_output_; // Structure output handler
     std::shared_ptr<EnergiesFileHandler> energies_output_; // Structure output handler
     std::shared_ptr<RNG> rng_;                   // Random number generator
     std::shared_ptr<LikelihoodModel> model_;   // Interaction model (JaglaModel)
-    // std::vector<MCMCHandler> mcmc_handlers_;
-    // std::vector<StepsizeHandler> ss_handlers_;
     std::vector<RandomWalkHandler> handlers_;
     std::unique_ptr<InitializeWalkersBase> walker_initializer_;       // Walker initializer
 
@@ -91,21 +62,21 @@ public:
 
     bool debug;
     std::string potential_model;
-    unique_ptr<DebugNS> debugger = nullptr;
+    std::unique_ptr<DebugNS> debugger = nullptr;
 
     int worst_index;
-    double e_max_prev = numeric_limits<double>::infinity();
+    double e_max_prev = std::numeric_limits<double>::infinity();
 
 public:
     // Constructor for NestedSampler
     NestedSampler(
         bool debug,
-        string working_dir,
-        const string& out_file,
-        const string& traj_file, 
-        const string& walker_file, 
-        const string& energies_file, 
-        const string& debug_file, 
+        std::string working_dir,
+        const std::string& out_file,
+        const std::string& traj_file,
+        const std::string& walker_file,
+        const std::string& energies_file,
+        const std::string& debug_file,
 
         std::shared_ptr<InteractionModelBase> interaction_model,
         
@@ -264,19 +235,9 @@ public:
         out->flush();
 
         if (n_parallel > std::thread::hardware_concurrency()) {
-            throw runtime_error("Can not have more paralell walks than available cores!");
+            throw std::runtime_error("Can not have more paralell walks than available cores!");
         }
 
-        // if (potential_model == "Toy") {
-        //     // save a file of the PES
-        //     compute_pes(
-        //         std::dynamic_pointer_cast<ToyModel>(interaction_model),
-        //         1000,
-        //         5.,
-        //         working_dir_,
-        //         std::to_string(pressure)
-        //     );
-        // }
         if (potential_model == "Toy") {
             walker_initializer_ = std::make_unique<ToyInitializeWalkers>(
                 *rng_, 
@@ -297,7 +258,7 @@ public:
         for (unsigned int i = 0; i < n_parallel; ++i) {
             
             // auto sub_rng = std::make_shared<RNG>(rng_->split());
-            auto sub_rng_ptr = make_shared<RNG>(rng_->split());
+            auto sub_rng_ptr = std::make_shared<RNG>(rng_->split());
             MCMCHandler mcmc_handler(
                 sub_rng_ptr,
                 walklength,
@@ -306,7 +267,7 @@ public:
 
             StepsizeHandler ss_handler(
                 // sub_rng_ptr,
-                make_shared<RNG>(rng_->split()),
+                std::make_shared<RNG>(rng_->split()),
                 step_adjust_factor,
                 n_samples_per_move_type
             );
@@ -321,7 +282,7 @@ public:
                     sweep_step_size_max,
                     sweep_min_rate,
                     sweep_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     // sub_rng_ptr,
                     n_atoms
                 );
@@ -336,7 +297,7 @@ public:
                     volume_step_size_max,
                     volume_min_rate,
                     volume_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     // sub_rng_ptr,
                     volume_flat_V_prior,
                     min_volume_per_atom,
@@ -353,7 +314,7 @@ public:
                     stretch_step_size_max,
                     stretch_min_rate,
                     stretch_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     // sub_rng_ptr,
                     cell_min_aspect_ratio
                 );
@@ -368,7 +329,7 @@ public:
                     shear_step_size_max,
                     shear_min_rate,
                     shear_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     // sub_rng_ptr,
                     cell_min_aspect_ratio
                 );
@@ -383,7 +344,7 @@ public:
                     sweep_step_size_max,
                     sweep_min_rate,
                     sweep_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     cell_min_aspect_ratio
                 );
                 mcmc_handler.register_move(stretch_step);
@@ -397,34 +358,32 @@ public:
                     volume_step_size_max,
                     volume_min_rate,
                     volume_max_rate,
-                    make_shared<RNG>(rng_->split()),
+                    std::make_shared<RNG>(rng_->split()),
                     volume_flat_V_prior,
                     min_volume_per_atom,
                     max_volume_per_atom
                 );
                 mcmc_handler.register_move(volume_step);
             }
-            
+
             // Register steps with the mcmc_handler
             mcmc_handler.initialize();
 
             RandomWalkHandler rw_handler(
                 out,
-                make_unique<MCMCHandler>(std::move(mcmc_handler)),
-                make_unique<StepsizeHandler>(std::move(ss_handler))
+                std::make_unique<MCMCHandler>(std::move(mcmc_handler)),
+                std::make_unique<StepsizeHandler>(std::move(ss_handler))
             );
 
             // Add this handler to the vector
             handlers_.push_back(std::move(rw_handler));
-            // mcmc_handlers_.push_back(std::move(mcmc_handler));
-            // ss_handlers_.push_back(std::move(ss_handler));
 
         }
 
         if (debug) {
-            debugger = make_unique<DebugNS>(
+            debugger = std::make_unique<DebugNS>(
                 working_dir_ / fs::path(debug_file),
-                working_dir_ / fs::path(debug_file + string("_extended")),
+                working_dir_ / fs::path(debug_file + std::string("_extended")),
                 n_walkers, 
                 6, // width
                 walklength / n_parallel,
@@ -444,6 +403,7 @@ public:
           energies_output_(std::move(other.energies_output_)),
           rng_(std::move(other.rng_)),
           model_(std::move(other.model_)),
+          handlers_(std::move(other.handlers_)),
           walker_initializer_(std::move(other.walker_initializer_)),
           walkers_(std::move(other.walkers_)),
           walker_energies_(std::move(other.walker_energies_)),
@@ -478,6 +438,7 @@ public:
             energies_output_ = std::move(other.energies_output_);
             rng_ = std::move(other.rng_);
             model_ = std::move(other.model_);
+            handlers_ = std::move(other.handlers_);
             walker_initializer_ = std::move(other.walker_initializer_);
             walkers_ = std::move(other.walkers_);
             walker_energies_ = std::move(other.walker_energies_);
@@ -517,7 +478,7 @@ public:
             model_->eval_energy(walker);
             if (isinf(walker.energy)) {
                 structure_output_->saveWalkerConfig(walker, "failed_init.txt");
-                throw runtime_error("Inf energy in initialization!");
+                throw std::runtime_error("Inf energy in initialization!");
             }
             walkers_.push_back(walker);
             walker_energies_.push_back(walker.energy);
@@ -555,12 +516,6 @@ public:
 
         if (emax_ >= e_max_prev) {
             if (iterations_ > 0) {
-                auto v = walker_energies_;
-                // sort(v.begin(), v.end());
-                // for (auto el : v) {
-                //     std::cout << el << std::endl;
-                // }
-                
                 std::ostringstream oss;
                 if (emax_ > e_max_prev) {
                     oss << "New Emax above previous Emax in iteration " 
@@ -569,7 +524,7 @@ public:
                     if (debug) {
                         debugger->flush();
                     }
-                    throw runtime_error(oss.str());
+                    throw std::runtime_error(oss.str());
                 }
 
                 oss << "WARNING: Emax not decreasing in iteration " 
@@ -581,11 +536,6 @@ public:
         // Store the worst walker for sampling
         sample_energies_.push_back(emax_);
 
-        // if (iterations_ % snapshot_interval_ == 0) {
-        //     structure_output_->saveWalkerConfigs(
-        //         walkers_, walker_file, append_walkers_
-        //     );
-        // }
         if (iterations_ % traj_interval_ == 0) {
             structure_output_->saveWalkerConfig(walkers_[worst_index]);
         }
@@ -612,34 +562,14 @@ public:
         // walker_energies_[worst_index] = walker_to_walk.energy;
         walk_indices.push_back(worst_index);
 
-        // Parallelize the random walks with OpenMP
-        // #pragma omp parallel for num_threads(n_parallel)
-        // for (int i = 0; i < n_parallel; ++i) {
-        //     auto walk_idx = walk_indices[i];
-        //     auto local_walker = walkers_[walk_idx];
-        //     walkers_[walk_idx] = mcmc_handlers_[i].mcmc_handler->perform_random_walk(
-        //         local_walker, emax_
-        //     );
-        // }
         std::vector<double> walk_timings(n_parallel, 0);
         #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
-            // auto walk_start = std::chrono::high_resolution_clock::now();
-            // auto walk_start = omp_get_wtime();
-
             auto walk_idx = walk_indices[i];
             auto local_walker = walkers_[walk_idx];
             walkers_[walk_idx] = handlers_[i].mcmc_handler->perform_random_walk(
                 local_walker, emax_
             );
-
-            // auto walk_end = omp_get_wtime();
-            // auto walk_time = walk_end - walk_start;
-            // auto walk_end = std::chrono::high_resolution_clock::now();
-            // auto walk_time = std::chrono::duration<double>(
-            //     walk_end - walk_start
-            // ).count();
-            // walk_timings[i] = walk_time;
         }
 
         if (iterations_ % snapshot_interval_ == 0) {
@@ -649,7 +579,7 @@ public:
         }
 
         if (debug) {
-            std::vector<std::vector<string>> step_sequences;
+            std::vector<std::vector<std::string>> step_sequences;
             for (int i = 0; i < n_parallel; ++i) {
                 step_sequences.push_back(handlers_[i].mcmc_handler->step_sequence);
                 // step_sequences.push_back(mcmc_handlers_[i].step_sequence);
@@ -706,26 +636,16 @@ public:
     void adjustStepSizes() {
         *out << "... Adjusting stepsizes" << newline;
 
-         // Parallelize the random walks with OpenMP
-        // #pragma omp parallel for num_threads(n_parallel)
-        // for (int i = 0; i < n_parallel; ++i) {
-        //     ss_handlers_[i].full_auto_adjust(walkers_, emax_);
-        // }
         #pragma omp parallel for num_threads(n_parallel) // KEK
         for (int i = 0; i < n_parallel; ++i) {
             handlers_[i].full_auto_adjust(walkers_, emax_);
         }
-        // for (int i = 0; i < n_parallel; ++i) {
-        //     for (auto& move : mcmc_handlers_[i].get_moves()) {
-        //         ss_handlers_[i].full_auto_adjust(move, walkers_, emax_);
-        //     }
-        // }
         std::vector<std::vector<std::vector<std::vector<double>>>> all_full_adjust_stat;
         for (int i = 0; i < n_parallel; ++i) {
             all_full_adjust_stat.push_back(handlers_[i].full_adjust_stat);
         }
 
-        vector<string> step_names; 
+        std::vector<std::string> step_names;
         for (const auto& driver : handlers_[0].mcmc_handler->step_drivers) {
             step_names.push_back(driver->get_name());
         }
@@ -734,7 +654,7 @@ public:
 
     }
     void print_acc_rates() {
-        *out << "---------------------------------------------------------" << endl;
+        *out << "---------------------------------------------------------" << std::endl;
         const int column_width = 15; // Set column width for alignment
 
         // Print the names of the step types

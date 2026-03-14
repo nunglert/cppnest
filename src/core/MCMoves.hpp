@@ -1,5 +1,5 @@
-#ifndef MCMC_HPP
-#define MCMC_HPP
+#ifndef MCMOVES_HPP
+#define MCMOVES_HPP
 
 #include <cassert>
 #include <iostream>
@@ -22,8 +22,6 @@
 #include <type_traits>
 #include <stdexcept>
 
-using namespace std;
-
 bool check_cell_shape_criteria(
     const Eigen::Matrix3d& new_cell,
     double min_volume_per_atom,
@@ -43,18 +41,18 @@ bool check_cell_shape_criteria(
 
 // Utility structs for compile-time checks
 template <typename, typename = std::void_t<>>
-struct has_eval_energy : false_type {};
+struct has_eval_energy : std::false_type {};
 template <typename T>
-struct has_eval_energy<T, void_t<decltype(declval<T>().eval_energy())>> : true_type {};
+struct has_eval_energy<T, std::void_t<decltype(std::declval<T>().eval_energy())>> : std::true_type {};
 template <typename T>
 bool check_has_eval_energy(T& obj) {
     return has_eval_energy<T>::value;
 }
 
 template <typename, typename = std::void_t<>>
-struct has_move_atom_1 : false_type {};
+struct has_move_atom_1 : std::false_type {};
 template <typename T>
-struct has_move_atom_1<T, void_t<decltype(declval<T>().move_atom_1())>> : true_type {};
+struct has_move_atom_1<T, std::void_t<decltype(std::declval<T>().move_atom_1())>> : std::true_type {};
 template <typename T>
 bool check_has_move_atom_1(T& obj) {
     return has_move_atom_1<T>::value;
@@ -69,7 +67,7 @@ public:
     double step_size_max;     // Maximum step size
     double min_rate;          // Minimum acceptance rate
     double max_rate;          // Maximum acceptance rate
-    shared_ptr<RNG> rng_engine;          // Random number generator
+    std::shared_ptr<RNG> rng_engine;          // Random number generator
     std::string name;         // Name of the step driver
 
 protected:
@@ -85,7 +83,7 @@ public:
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         const std::string& name // Add name parameter
     )
     : n_calls(n_calls),
@@ -139,17 +137,17 @@ public:
 class SweepStepDriver : public StepDriverBase {
 private:
     int n_atoms;
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
 
 public:
     SweepStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         int n_atoms
     )
     : StepDriverBase(
@@ -185,13 +183,6 @@ public:
             // positions are already updated in move_atom_1 if accepted
             if (acc == 1) walker.energy += dE;
 
-            // auto en = walker.energy;
-            // model->eval_energy(walker);
-            // if (not ((walker.energy - en) < 1.e-8)) {
-            //     [[maybe_unused]] auto lel = isinf(en);
-            //     throw runtime_error("Energy not conserved!");
-            // }
-
             tried_count++;
             accepted_count += acc;
             
@@ -210,17 +201,17 @@ private:
     bool MC_cell_flat_V_prior;
     double min_volume_per_atom;
     double max_volume_per_atom;
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
 
 public:
     VolumeStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         bool MC_cell_flat_V_prior,
         double min_volume_per_atom,
         double max_volume_per_atom
@@ -273,7 +264,6 @@ public:
         auto old_volume = walker.volume;
 
         walker.cell = apply_transformation(walker.cell, transform);
-        // walker.cell = transform * walker.cell;
 
         double new_vol = get_volume(walker.cell);
         bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());
@@ -308,18 +298,18 @@ public:
 
 class StretchStepDriver : public StepDriverBase {
 private:
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
     double cell_min_aspect_ratio;
 
 public:
     StretchStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         double cell_min_aspect_ratio
     )
     : StepDriverBase(
@@ -370,7 +360,6 @@ public:
 
         // Apply the stretch transformation
         walker.cell = apply_transformation(walker.cell, transform);
-        // walker.cell = transform * walker.cell;
 
         double new_vol = get_volume(walker.cell);
         bool min_aspect_crit = min_aspect_ratio(walker.cell, new_vol) < cell_min_aspect_ratio;
@@ -402,18 +391,18 @@ public:
 
 class ShearStepDriver : public StepDriverBase {
 private:
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
     double cell_min_aspect_ratio;
 
 public:
     ShearStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         double cell_min_aspect_ratio
     )
     : StepDriverBase(
@@ -458,7 +447,6 @@ public:
         new_cell.row(rnd_vec_ind) += rv1 * v1 + rv2 * v2;
 
         // Compute the transformation matrix
-        // Eigen::Matrix3d transform = new_cell * cell.inverse();
         auto transform = get_cell_transformation(new_cell, cell);
 
         return transform;
@@ -473,7 +461,6 @@ public:
         auto old_positions = walker.positions;
         auto old_volume = walker.volume;
 
-        // walker.cell = transform * walker.cell;
         walker.cell = apply_transformation(walker.cell, transform);
 
         double new_vol = get_volume(walker.cell);
@@ -507,17 +494,17 @@ public:
 class ToyAtomStepDriver : public StepDriverBase {
 private:
     int n_atoms;
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
 
 public:
     ToyAtomStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         int n_atoms
     )
     : StepDriverBase(
@@ -532,32 +519,6 @@ public:
     ),
     n_atoms(n_atoms),
     model(model) {}
-
-    // Overridden run method to perform the sweep step
-    // Evolves both coordinates and not only one. So this is not exploiting translation invariance
-    // int run(WalkerConfig& walker, double step_size, double Emax) override {
-    //     double old_energy = walker.energy;
-    //     auto old_positions = walker.positions;
-
-    //     VectorXd shift = VectorXd::NullaryExpr(
-    //         walker.positions.rows(), 
-    //         [&](int) { return rng_engine->random_normal() * step_size; }
-    //     );
-    //     walker.positions.col(0) += shift;
-
-    //     model->eval_energy(walker);
-
-    //     if (walker.energy >= Emax) {
-    //         walker.positions = old_positions;
-    //         walker.energy = old_energy;
-    //         update_statistics(0, 1);
-    //         return 0;
-    //     } else {
-    //         update_statistics(1, 1);
-    //         return 1;
-    //     }
-
-    // }
 
     // Overridden run method to perform the sweep step
     int run(WalkerConfig& walker, double step_size, double Emax) override {
@@ -591,17 +552,17 @@ private:
     bool MC_cell_flat_V_prior;
     double min_volume_per_atom;
     double max_volume_per_atom;
-    shared_ptr<LikelihoodModel> model;
+    std::shared_ptr<LikelihoodModel> model;
 
 public:
     ToyVolumeStepDriver(
-        shared_ptr<LikelihoodModel> model,
+        std::shared_ptr<LikelihoodModel> model,
         int n_calls,
         double step_size,
         double step_size_max,
         double min_rate,
         double max_rate,
-        shared_ptr<RNG> rng_engine,
+        std::shared_ptr<RNG> rng_engine,
         bool MC_cell_flat_V_prior,
         double min_volume_per_atom,
         double max_volume_per_atom
@@ -695,114 +656,4 @@ public:
     }
 };
 
-// Derived class for volume adjustment moves
-// class ToyRejectionSampleDriver : public StepDriverBase {
-// private:
-//     bool MC_cell_flat_V_prior;
-//     double min_volume_per_atom;
-//     double max_volume_per_atom;
-//     shared_ptr<LikelihoodModel> model;
-
-// public:
-//     ToyRejectionSampleDriver(
-//         shared_ptr<LikelihoodModel> model,
-//         int n_calls,
-//         double step_size,
-//         double step_size_max,
-//         double min_rate,
-//         double max_rate,
-//         shared_ptr<RNG> rng_engine,
-//         bool MC_cell_flat_V_prior,
-//         double min_volume_per_atom,
-//         double max_volume_per_atom
-//     )
-//     : StepDriverBase(
-//         n_calls,
-//         1,
-//         step_size,
-//         step_size_max,
-//         min_rate,
-//         max_rate,
-//         rng_engine,
-//         "volume"
-//     ),
-//     MC_cell_flat_V_prior(MC_cell_flat_V_prior),
-//     min_volume_per_atom(min_volume_per_atom),
-//     max_volume_per_atom(max_volume_per_atom),
-//     model(model) {
-
-//     }
-
-//     double get_volume_toy(const Eigen::Matrix3d& cell) const {
-//         return cell(0, 0);
-//     }
-
-//     Eigen::MatrixXd get_new_cell_positions_toy(
-//         const Eigen::MatrixXd& positions,
-//         double transform
-//     ) const {
-//         return positions * transform; 
-//     }
-
-//     // Helper function to propose a volume step
-//     std::tuple<double, double> propose_volume_step(
-//         const Eigen::MatrixXd& positions,
-//         double step_size,
-//         const Eigen::Matrix3d& cell
-//     ) const {
-//         double dV = step_size * positions.rows() * (rng_engine->random_normal());
-//         double orig_V = get_volume_toy(cell);
-//         double new_V = std::abs(orig_V + dV);
-//         double vol_ratio = new_V / orig_V;
-
-//         double transform = std::pow(vol_ratio, 1.0 / 1.);
-
-//         double p_accept = MC_cell_flat_V_prior ? 1.0 : std::min(1.0, std::pow(vol_ratio, positions.rows()));
-//         return std::make_tuple(p_accept, transform);
-//     }
-
-//     // Overridden run method to perform the volume step
-//     int run(WalkerConfig& walker, double step_size, double Emax) override {
-//         auto [p_accept, transform] = propose_volume_step(walker.positions, step_size, walker.cell);
-//         if (p_accept < rng_engine->random_float()) {
-//             update_statistics(0, 1);
-//             return 0;
-//         }
-
-//         double old_energy = walker.energy;
-//         auto old_cell = walker.cell;
-//         auto old_positions = walker.positions;
-//         auto old_volume = walker.volume;
-
-//         walker.cell(0,0) *= transform;
-
-//         double new_vol = get_volume_toy(walker.cell);
-//         bool maxvol_crit = new_vol > (max_volume_per_atom * walker.positions.rows());
-//         bool minvol_crit = new_vol < (min_volume_per_atom * walker.positions.rows());
-
-//         auto reject_shape = maxvol_crit || minvol_crit;
-
-//         if (reject_shape) {
-//             walker.cell = old_cell;
-//             update_statistics(0, 1);
-//             return 0;
-//         }
-
-//         walker.positions = get_new_cell_positions_toy(walker.positions, transform);
-//         model->eval_energy(walker);
-
-//         if (walker.energy >= Emax) {
-//             walker.positions = old_positions;
-//             walker.cell = old_cell;
-//             walker.energy = old_energy;
-//             walker.volume = old_volume;
-//             update_statistics(0, 1);
-//             return 0;
-//         } else {
-//             update_statistics(1, 1);
-//             return 1;
-//         }
-//     }
-// };
-
-#endif // MCMC_HPP
+#endif // MCMOVES_HPP

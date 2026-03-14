@@ -6,8 +6,6 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
 
-using namespace std;
-using namespace Eigen;
 
 class RNG {
 public:
@@ -62,8 +60,8 @@ public:
     }
 
     // Generate a 3D Eigen vector with values drawn from a normal distribution (mean=0, std=1)
-    Vector3d random_normal_vector3d() {
-        return Vector3d(random_normal(), random_normal(), random_normal());
+    Eigen::Vector3d random_normal_vector3d() {
+        return Eigen::Vector3d(random_normal(), random_normal(), random_normal());
     }
 
     // Function to populate a MatrixXd with random values between 0 and 1

@@ -1,0 +1,23 @@
+This project includes the following third-party libraries:
+
+================================================================================
+Eigen
+================================================================================
+Location:   include/eigen/
+License:    Mozilla Public License 2.0 (MPL2)
+            Some files are BSD or LGPL 2.1 licensed (see include/eigen/COPYING.*)
+Website:    https://eigen.tuxfamily.org
+Copyright:  Benoit Jacob, Gael Guennebaud, and contributors
+
+See include/eigen/COPYING.README for details.
+
+================================================================================
+argparse
+================================================================================
+Location:   include/argparse/
+License:    MIT
+Website:    https://github.com/p-ranav/argparse
+Copyright:  2019-2022 Pranav Srinivas Kumar and contributors
+
+See include/argparse/argparse.hpp header for the full license text.
+

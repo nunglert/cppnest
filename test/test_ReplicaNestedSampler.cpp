@@ -2,6 +2,8 @@
 #include <chrono>
 #include <ReplicaNestedSampler.hpp>  // Ensure you have the correct path to this header file
 
+using namespace std;
+
 // Function to measure the execution time of ParallelNestedSampler
 double measure_simulation_time(int num_samplers, int max_iterations) {
     // Run the parallel simulations

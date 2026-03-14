@@ -12,8 +12,7 @@
 #include <omp.h>
 #include <mpi.h>
 
-using namespace std;
-namespace fs = filesystem;
+namespace fs = std::filesystem;
 
 
 class RejectionReplicaNestedSamplerMPI {
@@ -21,14 +20,14 @@ class RejectionReplicaNestedSamplerMPI {
 public:
     bool debug;
     fs::path working_dir_;
-    shared_ptr<Logger> out;
+    std::shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
-    unique_ptr<RejectionNestedSampler> sampler_ = nullptr;
+    std::unique_ptr<RejectionNestedSampler> sampler_ = nullptr;
     fs::path output_directory_;          // Path to the output directory
     std::shared_ptr<RNG> main_rng_; 
-    unique_ptr<ReplicaExchange> exchange_handler; 
-    unique_ptr<MPIHandler> mpi_handler; 
+    std::unique_ptr<ReplicaExchange> exchange_handler;
+    std::unique_ptr<MPIHandler> mpi_handler;
     int mpi_rank_, mpi_size_;            // MPI rank and size
     const int n_atoms;
     const int n_walkers;
@@ -37,66 +36,26 @@ public:
     const int swap_pool_size;
     const int swap_interval;
 
-    // Constructor for RejectionReplicaNestedSamplerMPI
+    // Constructor for RejectionReplicaNestedSamplerMPI (toy model only)
     RejectionReplicaNestedSamplerMPI(
         bool debug,
-        string working_dir,
-        string log_file,
+        std::string working_dir,
+        std::string log_file,
         int rng_seed,
         int max_iterations,
 
-        shared_ptr<InteractionModelBase> model,
+        std::shared_ptr<InteractionModelBase> model,
 
-        int walklength,
-        vector<double> pressures,
-        double step_adjust_factor,
-        double n_samples_per_move_type,
+        std::vector<double> pressures,
         double min_volume_per_atom,
         double max_volume_per_atom,
         int n_walkers,
-        int n_atoms,
         int n_parallel,
-        double init_min_distance,
         double init_min_volume_per_atom,
         double init_max_volume_per_atom,
-        std::string init_mode,
-        double cell_min_aspect_ratio,
 
-        // SweepStepDriver parameters
-        int sweep_ncalls,
-        double sweep_step_size,
-        double sweep_step_size_max,
-        double sweep_min_rate,
-        double sweep_max_rate,
-
-        // VolumeStepDriver parameters
-        int volume_ncalls,
-        double volume_step_size,
-        double volume_step_size_max,
-        double volume_min_rate,
-        double volume_max_rate,
         bool volume_flat_V_prior,
-        
-        // StretchStepDriver parameters
-        int stretch_ncalls,
-        double stretch_step_size,
-        double stretch_step_size_max,
-        double stretch_min_rate,
-        double stretch_max_rate,
 
-        // ShearStepDriver parameters
-        int shear_ncalls,
-        double shear_step_size,
-        double shear_step_size_max,
-        double shear_min_rate,
-        double shear_max_rate,
-        
-        // ToyStepDriver parameters
-        int toy_atom_ncalls,
-        int toy_volume_ncalls,
-
-        int adjust_stepsize_interval,
-        int monitor_accrates_interval,
         int traj_interval,
         int snapshot_interval,
         bool append_walkers,
@@ -105,19 +64,18 @@ public:
         int swap_pool_size,
         int swap_interval,
 
-        std::string potential_model,
         int max_rejection
     ) 
         : 
         debug(debug),
         working_dir_(working_dir),
         out(
-            make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
+            std::make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
         ),
-        max_iterations_(max_iterations), 
-        n_atoms(n_atoms),
+        max_iterations_(max_iterations),
+        n_atoms(2),
         n_walkers(n_walkers),
-        walker_data_size(3 * n_atoms + 9 + 2),
+        walker_data_size(3 * 2 + 9 + 2),
         num_exchange_cycles(num_exchange_cycles),
         swap_pool_size(swap_pool_size),
         swap_interval(swap_interval)
@@ -138,7 +96,7 @@ public:
             oss << "Supporting only one NestedSampler per mpi process! "
                 << "Requested processes (pressures): " << pressures.size() 
                 << ", available MPI processes: " << mpi_size_;
-            throw runtime_error(oss.str());
+            throw std::runtime_error(oss.str());
         }
 
         num_samplers_ = pressures.size();
@@ -154,9 +112,9 @@ public:
         std::string energies_file = "ns." + std::to_string(i) + ".energies";
         std::string debug_file = "ns." + std::to_string(i) + ".debug";
 
-        main_rng_ = make_shared<RNG>(seed);
+        main_rng_ = std::make_shared<RNG>(seed);
 
-        exchange_handler = make_unique<ReplicaExchange>(
+        exchange_handler = std::make_unique<ReplicaExchange>(
             out,
             pressures.size(),
             (swap_pool_size < 0) ? n_walkers : swap_pool_size,
@@ -165,7 +123,7 @@ public:
             pressures
         );
 
-        mpi_handler = make_unique<MPIHandler>(
+        mpi_handler = std::make_unique<MPIHandler>(
             mpi_rank_,
             mpi_size_,
             n_atoms,
@@ -185,58 +143,21 @@ public:
 
             model,
 
-            walklength,
             pressure,
-            step_adjust_factor,
-            n_samples_per_move_type,
             seed,
             min_volume_per_atom,
             max_volume_per_atom,
             n_walkers,
-            n_atoms,
             n_parallel,
-            init_min_distance,
             init_min_volume_per_atom,
             init_max_volume_per_atom,
-            init_mode,
-            cell_min_aspect_ratio,
 
-            // SweepStepDriver parameters
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
-            // VolumeStepDriver parameters
-            volume_ncalls,
-            volume_step_size,
-            volume_step_size_max,
-            volume_min_rate,
-            volume_max_rate,
             volume_flat_V_prior,
-            // StretchStepDriver parameters
-            stretch_ncalls,
-            stretch_step_size,
-            stretch_step_size_max,
-            stretch_min_rate,
-            stretch_max_rate,
-            // ShearStepDriver parameters
-            shear_ncalls,
-            shear_step_size,
-            shear_step_size_max,
-            shear_min_rate,
-            shear_max_rate,
-            // ToyStepDriver parameters
-            toy_atom_ncalls,
-            toy_volume_ncalls,
 
-            adjust_stepsize_interval,
-            monitor_accrates_interval,
             traj_interval,
             snapshot_interval,
             append_walkers,
 
-            potential_model,
             max_rejection
         );
         *out << "Initialized NestedSampler index " << i << newline; 
