@@ -11,9 +11,14 @@ authors = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "numpy"
+    "numpy",
+    "ase",
+    "matplotlib",
+    "natsort",
 ]
 
-# Optional dependencies
 [project.optional-dependencies]
-dev = ["pytest", "black", "pre-commit"]  # dev dependencies
+dev = ["pytest", "black", "pre-commit"]
+
+[tool.setuptools.packages.find]
+include = ["cppnest*"]

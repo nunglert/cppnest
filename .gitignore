@@ -57,3 +57,4 @@ experiments
 __pycache__
 *.egg-info
 .qodo
+vscode_env.txt

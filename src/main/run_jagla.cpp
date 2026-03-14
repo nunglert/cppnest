@@ -7,6 +7,8 @@
 #include "RNG.hpp"
 #include <valgrind/callgrind.h>
 
+using namespace std;
+
 int main(int argc, char* argv[]) {
 
     // Initialize argument parser
@@ -147,13 +149,17 @@ int main(int argc, char* argv[]) {
                 program.get<double>("--lj_cutoff"),
                 program.get<std::string>("--lj_cutoff_type")
             );
-        } else if (potential_model == "LAMMPS") {
+        }
+#ifdef USE_LAMMPS
+        else if (potential_model == "LAMMPS") {
             interaction_model = make_shared<LennardJonesModelLAMMPS>(
                 program.get<double>("--lj_epsilon"),
                 program.get<double>("--lj_sigma"),
                 program.get<double>("--lj_cutoff")
             );
-        } else if (potential_model == "Toy") {
+        }
+#endif
+        else if (potential_model == "Toy") {
             interaction_model = make_shared<ToyModel>(
                 program.get<double>("--toy_cutoff"),
                 parse_pressures(program.get<std::string>("--toy_params"))

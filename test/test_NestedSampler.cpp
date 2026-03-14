@@ -11,6 +11,8 @@
 #include "RNG.hpp"
 #include <valgrind/callgrind.h>
 
+using namespace std;
+
 namespace fs = std::filesystem;
 
 // Utility function to check if two doubles are close to each other

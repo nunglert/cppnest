@@ -16,10 +16,6 @@
 #include <tuple>
 // #include "NestedSampling.hpp"
 
-using namespace std;
-using namespace Eigen;
-
-
 double get_volume(const Eigen::Matrix3d& cell) {
     return std::abs(cell.determinant());  // Eigen computes the determinant directly
 }

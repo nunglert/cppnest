@@ -5,14 +5,13 @@
 #include <Eigen/Core>
 #include <random>
 
-using namespace std;
 using namespace Eigen;
 
 class WalkerConfig {
 public:
     Eigen::MatrixXd positions;
     Eigen::Matrix3d cell;
-    double energy = numeric_limits<double>::infinity();
+    double energy = std::numeric_limits<double>::infinity();
     double volume = 0.;
 
     WalkerConfig(const MatrixXd& pos, const Matrix3d& cell)

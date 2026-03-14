@@ -1,39 +1,6 @@
 cmake_minimum_required(VERSION 3.12)
 
 # tests
-    # add_executable(test_stuff test_stuff.cpp)
-    # target_link_libraries(test_stuff NestedSampling)
-    # add_test(NAME test_stuff COMMAND test_stuff)
-    # target_link_libraries(test_stuff NestedSampling ${PYTHON_LIBRARIES} OpenMP::OpenMP_CXX)
-    # target_compile_options(test_stuff PUBLIC ${OpenMP_CXX_FLAGS})
-
-
-
-    ######## TOY NESTED SAMPLING 
-
-    # add_executable(test_test test_test.cpp)
-    # target_link_libraries(test_test NestedSampling)
-    # add_test(NAME test_test COMMAND test_test)
-    # target_link_libraries(test_test ${PYTHON_LIBRARIES} dl)
-    # target_link_libraries(test_test NestedSampling ${CLERI_LIBRARY} ${PCRE2_LIBRARY} dl)
-
-    # add_executable(test_ReplicaExchange test_ReplicaExchange.cpp)
-    # target_link_libraries(test_ReplicaExchange ReplicaExchange)
-    # add_test(NAME test_ReplicaExchange COMMAND test_ReplicaExchange)
-    # target_link_libraries(test_ReplicaExchange ${PYTHON_LIBRARIES})
-    
-    # add_executable(test_ParallelizationExample test_ParallelizationExample.cpp)
-    # target_link_libraries(test_ParallelizationExample ParallelizationExample)
-    # add_test(NAME test_ParallelizationExample COMMAND test_ParallelizationExample)
-    # target_link_libraries(test_ParallelizationExample ${PYTHON_LIBRARIES})
-
-    # add_executable(NestedSampling.testA NestedSampling.testA.cpp)
-    # target_link_libraries(NestedSampling.testA NestedSampling)
-    # add_test(NAME NestedSampling.testA COMMAND NestedSampling.testA)
-    # target_link_libraries(NestedSampling.testA ${PYTHON_LIBRARIES})
-    
-
-    ######## REAL 3D NESTED SAMPLING 
 
     add_executable(test_NestedSampler test_NestedSampler.cpp)
     add_test(NAME test_NestedSampler COMMAND test_NestedSampler)
@@ -94,7 +61,9 @@ cmake_minimum_required(VERSION 3.12)
     target_link_libraries(test_Analyse  ${MPI_LIBRARIES} OpenMP::OpenMP_CXX)
     # add_test(NAME test_Analyse COMMAND test_Analyse)
 
-    add_executable(test_LammpsWrapper test_LammpsWrapper.cpp)
-    target_link_libraries(test_LammpsWrapper  ${MPI_LIBRARIES} ${LAMMPS_LIB})
-    # add_test(NAME test_LammpsWrapper COMMAND test_LammpsWrapper)
+    if(USE_LAMMPS)
+        add_executable(test_LammpsWrapper test_LammpsWrapper.cpp)
+        target_link_libraries(test_LammpsWrapper ${MPI_LIBRARIES} ${LAMMPS_LIB})
+        # add_test(NAME test_LammpsWrapper COMMAND test_LammpsWrapper)
+    endif()
     

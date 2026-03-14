@@ -1,21 +1,19 @@
+import ase.io
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 import re
 from pathlib import Path
-import ase.io
 import argparse
 
+from cppnest.tools import grep
 import numpy as np
-from ase import Atoms
-from sympy import EX
 
 # from cppnest.tools.parse_output import parse_configurations
 # from cppnest.tools import utils
 # from jaxnest.postprocess import helpers
 # from jaxnest.postprocess.parse_output_cppnest import parse_configurations
 from cppnest.tools.parse_output import parse_configurations
-from jaxnest.file_utils import grep
 
 def plot_energy(efile, ax=None, every=1, skiprows=1):
     assert skiprows > 0
@@ -26,33 +24,6 @@ def plot_energy(efile, ax=None, every=1, skiprows=1):
     ax.set_xlabel("iteration")
     ax.set_ylabel("Energy")
     ax.plot(its[::every], es[::every])
-
-
-from ase import Atoms
-from pymatgen.io.ase import AseAtomsAdaptor
-from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
-
-def SpacegroupAnalyzerWrapper(config: Atoms, symprec: float) -> str:
-    """Wrapper to the pymatgen spacegroup-analyzer.
-
-    Args:
-        config:
-        symprec
-
-    """
-    Analyzer = SpacegroupAnalyzer(
-        AseAtomsAdaptor.get_structure(config), symprec=symprec
-    )
-    try:
-        symbol = Analyzer.get_space_group_symbol()
-        return symbol
-    except:
-        return "Failed"
-
-
-def get_spacegroups(ats, symprec):
-    return [SpacegroupAnalyzerWrapper(at, symprec) for at in ats]
-
 
 def monitor_acc_rates(out_file, ax_acc=None, ax_ss=None):
     if ax_acc is None and ax_ss is None:

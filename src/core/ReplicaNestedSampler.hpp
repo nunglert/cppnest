@@ -12,14 +12,13 @@
 #include <omp.h>
 #include <mpi.h>
 
-using namespace std;
-namespace fs = filesystem;
+namespace fs = std::filesystem;
 
 class ReplicaNestedSampler {
 
 public:
-    string working_dir; 
-    shared_ptr<Logger> out;
+    std::string working_dir;
+    std::shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
     std::vector<NestedSampler> samplers_;  // Vector of NestedSampler instances
@@ -30,15 +29,15 @@ public:
     // Constructor for ReplicaNestedSampler
     ReplicaNestedSampler(
         bool debug,
-        string log_file,
-        string working_dir,
+        std::string log_file,
+        std::string working_dir,
         int rng_seed,
         int max_iterations,
 
-        shared_ptr<InteractionModelBase> interaction_model,
+        std::shared_ptr<InteractionModelBase> interaction_model,
 
         int walklength,
-        vector<double> pressures,
+        std::vector<double> pressures,
         double step_adjust_factor,
         double n_samples_per_move_type,
         double min_volume_per_atom,
@@ -94,7 +93,7 @@ public:
         :
         working_dir(working_dir),
         out(
-            make_shared<Logger>((log_file == "") ? "" : working_dir / fs::path(log_file))
+            std::make_shared<Logger>((log_file == "") ? "" : working_dir / fs::path(log_file))
         ),
         max_iterations_(max_iterations), 
         exchange_handler(
@@ -102,7 +101,7 @@ public:
             pressures.size(),
             n_walkers,
             num_exchange_cycles,
-            make_shared<RNG>(rng_seed),
+            std::make_shared<RNG>(rng_seed),
             pressures
         )
     {   
@@ -117,7 +116,7 @@ public:
             oss << "Error: Not enough OpenMP threads available! "
                 << "Available threads: " << max_threads 
                 << ", Required threads: " << requested_cores;
-            throw runtime_error(oss.str());
+            throw std::runtime_error(oss.str());
         }
 
         // Set up the output directory
@@ -266,14 +265,14 @@ class ReplicaNestedSamplerMPI {
 public:
     bool debug;
     fs::path working_dir_;
-    shared_ptr<Logger> out;
+    std::shared_ptr<Logger> out;
     int num_samplers_;                   // Number of NestedSampler instances
     int max_iterations_;                 // Maximum number of iterations per sampler
-    unique_ptr<NestedSampler> sampler_;  // Vector of NestedSampler instances
+    std::unique_ptr<NestedSampler> sampler_;  // Vector of NestedSampler instances
     fs::path output_directory_;          // Path to the output directory
-    std::shared_ptr<RNG> main_rng_; 
-    unique_ptr<ReplicaExchange> exchange_handler; 
-    unique_ptr<MPIHandler> mpi_handler; 
+    std::shared_ptr<RNG> main_rng_;
+    std::unique_ptr<ReplicaExchange> exchange_handler;
+    std::unique_ptr<MPIHandler> mpi_handler;
     int mpi_rank_, mpi_size_;            // MPI rank and size
     const int n_atoms;
     const int n_walkers;
@@ -285,15 +284,15 @@ public:
     // Constructor for ReplicaNestedSamplerMPI
     ReplicaNestedSamplerMPI(
         bool debug,
-        string working_dir,
-        string log_file,
+        std::string working_dir,
+        std::string log_file,
         int rng_seed,
         int max_iterations,
 
-        shared_ptr<InteractionModelBase> model,
+        std::shared_ptr<InteractionModelBase> model,
 
         int walklength,
-        vector<double> pressures,
+        std::vector<double> pressures,
         double step_adjust_factor,
         double n_samples_per_move_type,
         double min_volume_per_atom,
@@ -357,7 +356,7 @@ public:
         debug(debug),
         working_dir_(working_dir),
         out(
-            make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
+            std::make_shared<Logger>((log_file == "") ? "" : working_dir_ / fs::path(log_file))
         ),
         max_iterations_(max_iterations), 
         n_atoms(n_atoms),
@@ -383,7 +382,7 @@ public:
             oss << "Supporting only one NestedSampler per mpi process! "
                 << "Requested processes (pressures): " << pressures.size() 
                 << ", available MPI processes: " << mpi_size_;
-            throw runtime_error(oss.str());
+            throw std::runtime_error(oss.str());
         }
 
         num_samplers_ = pressures.size();
@@ -399,9 +398,9 @@ public:
         std::string energies_file = "ns." + std::to_string(i) + ".energies";
         std::string debug_file = "ns." + std::to_string(i) + ".debug";
 
-        main_rng_ = make_shared<RNG>(seed);
+        main_rng_ = std::make_shared<RNG>(seed);
 
-        exchange_handler = make_unique<ReplicaExchange>(
+        exchange_handler = std::make_unique<ReplicaExchange>(
             out,
             pressures.size(),
             (swap_pool_size < 0) ? n_walkers : swap_pool_size,
@@ -410,7 +409,7 @@ public:
             pressures
         );
 
-        mpi_handler = make_unique<MPIHandler>(
+        mpi_handler = std::make_unique<MPIHandler>(
             mpi_rank_,
             mpi_size_,
             n_atoms,
@@ -419,7 +418,7 @@ public:
         );
 
         // Initialize each NestedSampler
-        sampler_ = make_unique<NestedSampler>(
+        sampler_ = std::make_unique<NestedSampler>(
             debug,
             output_directory_,
             out_file,

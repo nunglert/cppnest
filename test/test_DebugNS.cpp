@@ -6,6 +6,8 @@
 #include <Eigen/Dense>
 #include <random>
 
+using namespace std;
+
 std::vector<int> create_walk_indices(int N, int M) {
     std::vector<int> result;
     result.reserve(N);  // Reserve space for N elements

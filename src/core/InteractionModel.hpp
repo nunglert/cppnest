@@ -10,11 +10,11 @@
 #include <algorithm>
 #include "StructureUtils.hpp"
 #include "WalkerConfig.hpp"
+#ifdef USE_LAMMPS
 #include "LammpsWrapper.hpp"
+#endif
 // #include <numbers> c++20...
 #include <math.h>
-
-using namespace std;
 
 
 class InteractionModelBase {
@@ -24,21 +24,21 @@ public:
 
     InteractionModelBase() {}
     
-    virtual tuple<int, double> move_atom_1(
+    virtual std::tuple<int, double> move_atom_1(
         Eigen::MatrixXd& pos, 
         const Eigen::Matrix3d& cell, 
         int d_i, 
         const Eigen::Vector3d& d_pos, 
         double dEmax
     ) {
-        throw runtime_error("move_atom_1 is not implemented!");
-        return make_tuple(10, 0.);
+        throw std::runtime_error("move_atom_1 is not implemented!");
+        return std::make_tuple(10, 0.);
     };
 
     virtual Eigen::MatrixXd eval_forces(
         const WalkerConfig &walker
     ) const {
-        throw runtime_error("eval_forces is not implemented!");
+        throw std::runtime_error("eval_forces is not implemented!");
         return Eigen::MatrixXd();
     };
 
@@ -172,7 +172,7 @@ public:
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
         if (n_images > 10) {
-            cout << "WARNING: n_images (epot): " << n_images << endl;
+            std::cout << "WARNING: n_images (epot): " << n_images << std::endl;
         }
         double total_energy = 0.0;
 
@@ -204,7 +204,6 @@ public:
                                 } else if (dr_mag >= sigma) {
                                     E_term = w_r - (w_r - w_a) * (dr_mag - sigma) / (d_a - sigma);
                                 } else {
-                                    // E_term = std::numeric_limits<double>::max();
                                     return std::numeric_limits<double>::max();
                                 }
 
@@ -220,11 +219,11 @@ public:
     }
 
 
-    tuple<int, double> move_atom_1(
-        Eigen::MatrixXd& pos, 
-        const Eigen::Matrix3d& cell, 
-        int d_i, 
-        const Eigen::Vector3d& d_pos, 
+    std::tuple<int, double> move_atom_1(
+        Eigen::MatrixXd& pos,
+        const Eigen::Matrix3d& cell,
+        int d_i,
+        const Eigen::Vector3d& d_pos,
         double dEmax
     ) override {
         auto cell_loc = cell;
@@ -232,9 +231,7 @@ public:
         int N = pos.rows();
         auto pos_l = get_scaled_from_cartesian(pos, cell);
 
-        // Eigen::Matrix3d cell_inv = cell_loc.inverse(); 
-        // Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  
-        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;  
+        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;
 
         // Set up periodic boundary conditions
         Eigen::Vector3d cell_height;
@@ -245,10 +242,9 @@ public:
         }
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
-        // cout << "n_images (move): " << n_images << endl;
 
         if (n_images > 10) {
-            cout << "WARNING: n_images (move): " << n_images << endl;
+            std::cout << "WARNING: n_images (move): " << n_images << std::endl;
         }
 
         double dE = 0.0;
@@ -286,7 +282,7 @@ public:
                             double dr_mag = std::sqrt(dr_mag_sq);
                             if (dr_mag <= sigma) {
                                 dE = dEmax + 1.0;
-                                return make_tuple(0, dE);  // Reject the move
+                                return std::make_tuple(0, dE);  // Reject the move
                             }
 
                             if (dr_mag >= d_a) {
@@ -295,13 +291,11 @@ public:
                                 dE -= (w_r - (w_r - w_a) * (dr_mag - sigma) / (d_a - sigma));
                             }
                         }
-// Real-space displacement
-// Real-space displacement after perturbation
                         if (drp_mag_sq < cutoff_sq) {
                             double drp_mag = std::sqrt(drp_mag_sq);
                             if (drp_mag <= sigma) {
                                 dE = dEmax + 1.0;
-                                return make_tuple(0, dE);  // Reject the move
+                                return std::make_tuple(0, dE);  // Reject the move
                             }
 
                             if (drp_mag >= d_a) {
@@ -318,34 +312,35 @@ public:
         // Accept the move if the energy change is within the limit
         if (dE < dEmax) {
             pos.row(i) += d_pos.transpose();
-            return make_tuple(1, dE); 
+            return std::make_tuple(1, dE);
         } else {
             dE = 0.0;
-            return make_tuple(0, dE);
+            return std::make_tuple(0, dE);
         }
     }
 
 };
 
 
+#ifdef USE_LAMMPS
 class LennardJonesModelLAMMPS : public InteractionModelBase {
 public:
 
-    unique_ptr<LAMMPSWrapper> pot;
+    std::unique_ptr<LAMMPSWrapper> pot;
 
     // Constructor
     LennardJonesModelLAMMPS(
-        double epsilon = 1.0, 
-        double sigma = 1.0, 
+        double epsilon = 1.0,
+        double sigma = 1.0,
         double cutoff = 3.0,
         MPI_Comm comm = MPI_COMM_WORLD
-    ) 
+    )
     {
         std::ostringstream potential_str;
         potential_str   << "pair_style lj/cut 3.0\n"
                         << "pair_modify shift yes\n"
                         << "pair_coeff 1 1 " << epsilon << " " << sigma << " " << cutoff;
-        pot = make_unique<LAMMPSWrapper>(potential_str.str(), comm, false);
+        pot = std::make_unique<LAMMPSWrapper>(potential_str.str(), comm, false);
     }
 
     double eval_potential_energy(const WalkerConfig &walker) const override {
@@ -358,9 +353,8 @@ private:
         return pot->evaluate_energy(pos, cell, masses);
     }
 
-    
-
 };
+#endif // USE_LAMMPS
 
 class LennardJonesModel : public InteractionModelBase {
 public:
@@ -432,7 +426,7 @@ private:
             std::ceil(cutoff / cell_height.minCoeff())
         );
         if (n_images > 10) {
-            cout << "WARNING: n_images (epot): " << n_images << endl;
+            std::cout << "WARNING: n_images (epot): " << n_images << std::endl;
         }
         double total_energy = 0.0;
 
@@ -532,9 +526,7 @@ private:
         int N = pos.rows();
         auto pos_l = get_scaled_from_cartesian(pos, cell);
 
-        // Eigen::Matrix3d cell_inv = cell_loc.inverse(); 
-        // Eigen::MatrixXd pos_l = pos * cell_inv.transpose();  
-        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;  
+        Eigen::Vector3d d_pos_l = cell_loc_transpose.inverse() * d_pos;
 
         // Determine the number of periodic images
         Eigen::Vector3d cell_height;
@@ -547,7 +539,7 @@ private:
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height.minCoeff()));
 
         if (n_images > 10) {
-            cout << "WARNING: n_images (move): " << n_images << endl;
+            std::cout << "WARNING: n_images (move): " << n_images << std::endl;
         }
 
 
@@ -634,8 +626,8 @@ double repulsive_gauss(double r, double sigma = 1.0, double height = 1.0) {
     return height * exp(-sigma * pow(r, 2));
 }
 
-MatrixXd gen_supercell(const VectorXd& positions, double latt_param, int sc_dim) {
-    VectorXd sc_positions(sc_dim * positions.size());
+Eigen::MatrixXd gen_supercell(const Eigen::VectorXd& positions, double latt_param, int sc_dim) {
+    Eigen::VectorXd sc_positions(sc_dim * positions.size());
     for (int i = 0; i < sc_dim; ++i) {
         for (int j = 0; j < positions.size(); ++j) {
             sc_positions(i * positions.size() + j) = positions(j) + i * latt_param;
@@ -644,13 +636,13 @@ MatrixXd gen_supercell(const VectorXd& positions, double latt_param, int sc_dim)
     return sc_positions;
 }
 
-VectorXd center_at_atoms(
-    const VectorXd& positions, double latt_param, double cutoff = 10, int sc_dim = 10
+Eigen::VectorXd center_at_atoms(
+    const Eigen::VectorXd& positions, double latt_param, double cutoff = 10, int sc_dim = 10
 ) {
 
     auto sc_positions = gen_supercell(positions, latt_param, sc_dim);
     double sc_latt_param = sc_dim * latt_param;
-    vector<double> distances;
+    std::vector<double> distances;
     for (int i = 0; i < positions.size(); ++i) {
         for (int j = 0; j < sc_positions.size(); ++j) {
             if (i != j) {
@@ -663,19 +655,19 @@ VectorXd center_at_atoms(
             }
         }
     }
-    return VectorXd::Map(distances.data(), distances.size());
+    return Eigen::VectorXd::Map(distances.data(), distances.size());
 }
 
 double potential_energy(
-    const VectorXd& x, 
-    double latt_param, 
-    function<VectorXd(const VectorXd&)> energy_fn, 
-    double pressure = 0, 
-    double cutoff = 5, 
+    const Eigen::VectorXd& x,
+    double latt_param,
+    std::function<Eigen::VectorXd(const Eigen::VectorXd&)> energy_fn,
+    double pressure = 0,
+    double cutoff = 5,
     int sc_dim = 10
 ) {
-    VectorXd interaction_dists = center_at_atoms(x, latt_param, cutoff, sc_dim);
-    VectorXd abs_dists = interaction_dists.cwiseAbs();
+    Eigen::VectorXd interaction_dists = center_at_atoms(x, latt_param, cutoff, sc_dim);
+    Eigen::VectorXd abs_dists = interaction_dists.cwiseAbs();
     double energy_sum = energy_fn(abs_dists).sum();
     return energy_sum + pressure * latt_param;
 }
@@ -684,13 +676,13 @@ class ToyModel : public InteractionModelBase {
 private:
     double cutoff;
     double cutoff_sq;
-    vector<double> pair_potential_params;
+    std::vector<double> pair_potential_params;
     int sc_dim = 10;
 
 public:
     ToyModel(
         double cutoff,
-        vector<double> pair_potential_params = {
+        std::vector<double> pair_potential_params = {
             5.,     2.,     5.,     .5,     0.5,    3.,     1.,     0.1
         //  s_rep   h_rep   mu_2    eps_2   s_2     mu_1    eps_1   s_1
         }
@@ -729,10 +721,10 @@ public:
         );
     }
 
-    VectorXd pair_potential_range(
-        const VectorXd& r
+    Eigen::VectorXd pair_potential_range(
+        const Eigen::VectorXd& r
     ) {
-        VectorXd result(r.size());
+        Eigen::VectorXd result(r.size());
         for (int i = 0; i < r.size(); ++i) {
             result[i] = pair_potential(r[i]);
         }
@@ -771,7 +763,7 @@ public:
 
         int n_images = static_cast<int>(std::ceil(cutoff / cell_height));
         if (n_images > 20) {
-            cout << "WARNING: n_images (epot): " << n_images << endl;
+            std::cout << "WARNING: n_images (epot): " << n_images << std::endl;
         }
         double total_energy = 0.0;
 

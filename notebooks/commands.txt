@@ -1,9 +1,0 @@
-valgrind --tool=callgrind --cache-sim=no --branch-sim=no --instr-atstart=no  --dump-every-bb=1000000  ./src/run_jagla --n_atoms 4 --n_iterations 10
-
-../src/run_jagla --n_atoms 64 --n_iterations 10000 --walklength 2500 --n_parallel 50 --pressure --shear_ncalls 0 --stretch_ncalls 0 
-
-kcachegrind callgrind.out.1334
-
-
-cmake -DCMAKE_FIND_ROOT_PATH=/opt/ohpc/pub/utils/valgrind/3.15.0 ..
-

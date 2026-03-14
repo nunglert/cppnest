@@ -6,11 +6,10 @@
 #include <fstream>
 #include <vector>
 
-using namespace std;
 using namespace Eigen;
 
 template <typename T>
-VectorXd convert_vector(vector<T> vec) {
+VectorXd convert_vector(std::vector<T> vec) {
     VectorXd vec_out(vec.size());
     for (int i = 0; i < vec.size(); ++i) {
         vec_out(i) = vec[i];
@@ -19,7 +18,7 @@ VectorXd convert_vector(vector<T> vec) {
 }
 
 template <typename T>
-MatrixXd convert_matrix(vector<vector<T>> vec) {
+MatrixXd convert_matrix(std::vector<std::vector<T>> vec) {
     int rows = vec.size();
     int cols = vec[0].size();
     MatrixXd mat_out(rows, cols);
@@ -56,7 +55,7 @@ void writeMatrixToCSV(
 }
 
 void compute_pes(
-    shared_ptr<ToyModel> model,
+    std::shared_ptr<ToyModel> model,
     int grid_size,
     double latt_max,
     fs::path savepath,
@@ -79,8 +78,8 @@ void compute_pes(
         }
     }
 
-    string header = "distance " + to_string(0) + " " + to_string(latt_max);
-    header += " latt_param " + to_string(0) + " " + to_string(latt_max);
+    std::string header = "distance " + std::to_string(0) + " " + std::to_string(latt_max);
+    header += " latt_param " + std::to_string(0) + " " + std::to_string(latt_max);
     writeMatrixToCSV(pes, savepath / ("matrix_pes" + outmatrix_end), header);
 }
 

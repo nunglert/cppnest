@@ -3,32 +3,28 @@
 #include "ReplicaNestedSamplerRejection.hpp"
 #include <filesystem>
 #include <iostream>
-#include <chrono>
-#include <unistd.h>
 #include <memory>
 #include <vector>
 #include <mpi.h>
-#include <iostream>
-#include <filesystem>
 #include <string>
-#include "argparse_setup.hpp" // Include the Argparse header
+#include <argparse.hpp>
 #include "RNG.hpp"
-#include <valgrind/callgrind.h>
-
 
 using namespace std;
-namespace fs = filesystem;
+
+// Function to parse a comma-separated string into a vector of doubles
+static std::vector<double> parse_pressures_local(const std::string& value) {
+    std::vector<double> pressures;
+    std::istringstream iss(value);
+    std::string item;
+    while (std::getline(iss, item, ',')) {
+        pressures.push_back(std::stod(item));
+    }
+    return pressures;
+}
 
 
 int main(int argc, char* argv[]) {
-
-    // uncomment for MPI debugging
-    // {
-    //     int i = 0;
-    //     while (i == 0) {
-    //         sleep(5);
-    //     }
-    // }
 
     // Initialize MPI
     MPI_Init(&argc, &argv);
@@ -39,11 +35,115 @@ int main(int argc, char* argv[]) {
     MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
 
     // Initialize argument parser
-    argparse::ArgumentParser program("ReplicaNestedSamplerMPI Runner");
-    setupArgumentParser(program);
+    argparse::ArgumentParser program("RejectionReplicaNestedSamplerMPI Runner (Toy model)");
+
+    program.add_argument("--log_file")
+        .help("File to write logs. Use '' for stdout")
+        .default_value(std::string(""));
+
+    program.add_argument("--debug")
+        .help("Whether to write debug information")
+        .default_value(false)
+        .implicit_value(true);
+
+    program.add_argument("--working_dir")
+        .help("Working dir where files are written")
+        .default_value(std::string(std::filesystem::current_path()));
+
+    program.add_argument("--pressures")
+        .help("Pressures (comma-separated)")
+        .default_value(std::string("0.0,1.0,2.0,3.0,4.0"));
+
+    program.add_argument("--rng_seed")
+        .help("Random number generator seed")
+        .default_value(42)
+        .scan<'i', int>();
+
+    program.add_argument("--min_volume_per_atom")
+        .help("Minimum volume per atom")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    program.add_argument("--max_volume_per_atom")
+        .help("Maximum volume per atom")
+        .default_value(100.0)
+        .scan<'g', double>();
+
+    program.add_argument("--n_walkers")
+        .help("Number of walkers in the simulation")
+        .default_value(100)
+        .scan<'i', int>();
+
+    program.add_argument("--n_parallel")
+        .help("Number of parallel rejection samplers")
+        .default_value(1)
+        .scan<'i', int>();
+
+    program.add_argument("--init_min_volume_per_atom")
+        .help("Minimum volume for walker initialization")
+        .default_value(0.5)
+        .scan<'g', double>();
+
+    program.add_argument("--init_max_volume_per_atom")
+        .help("Maximum volume for walker initialization")
+        .default_value(100.0)
+        .scan<'g', double>();
+
+    program.add_argument("--volume_flat_V_prior")
+        .help("Flat volume prior")
+        .default_value(false)
+        .implicit_value(true);
+
+    program.add_argument("--n_iterations")
+        .help("Maximum number of nested sampling iterations")
+        .default_value(500)
+        .scan<'i', int>();
+
+    program.add_argument("--traj_interval")
+        .help("Interval for saving samples")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--snapshot_interval")
+        .help("Interval for saving current set of walkers")
+        .default_value(10000)
+        .scan<'i', int>();
+
+    program.add_argument("--append_walkers")
+        .help("Whether to append walkers to file or overwrite")
+        .default_value(false)
+        .implicit_value(true);
+
+    program.add_argument("--num_exchange_cycles")
+        .help("Number of replica exchange swaps attempted in sequence")
+        .default_value(10)
+        .scan<'i', int>();
+
+    program.add_argument("--swap_pool_size")
+        .help("Size of subpool to reduce MPI communications")
+        .default_value(-1)
+        .scan<'i', int>();
+
+    program.add_argument("--swap_interval")
+        .help("Perform swaps every Nth iteration")
+        .default_value(-1)
+        .scan<'i', int>();
+
+    program.add_argument("--max_rejection")
+        .help("Max number of trials for rejection sampling")
+        .default_value(10000)
+        .scan<'i', int>();
+
+    program.add_argument("--toy_params")
+        .help("Parameters for 1D toy model potential (comma-separated)")
+        .default_value(std::string("5.0,2.0,5.0,0.5,0.5,3.0,1.0,0.1"));
+
+    program.add_argument("--toy_cutoff")
+        .help("Toy model potential cutoff distance")
+        .default_value(10.0)
+        .scan<'g', double>();
 
     try {
-        // Parse the arguments
         program.parse_args(argc, argv);
     }
     catch (const std::exception& e) {
@@ -51,139 +151,33 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-
     // Extract arguments
     std::string log_file = program.get<std::string>("--log_file");
     bool debug = program.get<bool>("--debug");
     std::string working_dir = program.get<std::string>("--working_dir");
-    int walklength = program.get<int>("--walklength");
-    std::vector<double> pressures = parse_pressures(program.get<std::string>("--pressures"));
-    double step_adjust_factor = program.get<double>("--step_adjust_factor");
-    int n_samples_per_move_type = program.get<int>("--n_samples_per_move_type");
+    std::vector<double> pressures = parse_pressures_local(program.get<std::string>("--pressures"));
     int rng_seed = program.get<int>("--rng_seed");
     double min_volume_per_atom = program.get<double>("--min_volume_per_atom");
     double max_volume_per_atom = program.get<double>("--max_volume_per_atom");
-
-    // unsigned int n_replicas = program.get<unsigned int>("--n_replicas");
     int n_walkers = program.get<int>("--n_walkers");
-    int n_atoms = program.get<int>("--n_atoms");
     int n_parallel = program.get<int>("--n_parallel");
-    double init_min_distance = program.get<double>("--init_min_distance");
     double init_min_volume_per_atom = program.get<double>("--init_min_volume_per_atom");
     double init_max_volume_per_atom = program.get<double>("--init_max_volume_per_atom");
-    std::string init_mode = program.get<std::string>("--init_mode");
-    double cell_min_aspect_ratio = program.get<double>("--cell_min_aspect_ratio");
-
-    // SweepStepDriver parameters
-    int sweep_ncalls = program.get<int>("--sweep_ncalls");
-    double sweep_step_size = program.get<double>("--sweep_step_size");
-    double sweep_step_size_max = program.get<double>("--sweep_step_size_max");
-    double sweep_min_rate = program.get<double>("--sweep_min_rate");
-    double sweep_max_rate = program.get<double>("--sweep_max_rate");
-
-    // VolumeStepDriver parameters
-    int volume_ncalls = program.get<int>("--volume_ncalls");
-    double volume_step_size = program.get<double>("--volume_step_size");
-    double volume_step_size_max = program.get<double>("--volume_step_size_max");
-    double volume_min_rate = program.get<double>("--volume_min_rate");
-    double volume_max_rate = program.get<double>("--volume_max_rate");
     bool volume_flat_V_prior = program.get<bool>("--volume_flat_V_prior");
-
-    // StretchStepDriver parameters
-    int stretch_ncalls = program.get<int>("--stretch_ncalls");
-    double stretch_step_size = program.get<double>("--stretch_step_size");
-    double stretch_step_size_max = program.get<double>("--stretch_step_size_max");
-    double stretch_min_rate = program.get<double>("--stretch_min_rate");
-    double stretch_max_rate = program.get<double>("--stretch_max_rate");
-
-    // ShearStepDriver parameters
-    int shear_ncalls = program.get<int>("--shear_ncalls");
-    double shear_step_size = program.get<double>("--shear_step_size");
-    double shear_step_size_max = program.get<double>("--shear_step_size_max");
-    double shear_min_rate = program.get<double>("--shear_min_rate");
-    double shear_max_rate = program.get<double>("--stretch_max_rate");
-    
-    // ToyStepDriver parameters
-    int toy_atom_ncalls = program.get<int>("--toy_atom_ncalls");
-    int toy_volume_ncalls = program.get<int>("--toy_volume_ncalls");
-
     int n_iterations = program.get<int>("--n_iterations");
-    int adjust_stepsize_interval = program.get<int>("--adjust_stepsize_interval");
-    int monitor_accrates_interval = program.get<int>("--monitor_accrates_interval");
     int traj_interval = program.get<int>("--traj_interval");
     int snapshot_interval = program.get<int>("--snapshot_interval");
     bool append_walkers = program.get<bool>("--append_walkers");
     int num_exchange_cycles = program.get<int>("--num_exchange_cycles");
     int swap_pool_size = program.get<int>("--swap_pool_size");
     int swap_interval = program.get<int>("--swap_interval");
-    std::string potential_model = program.get<std::string>("--potential_model");
     int max_rejection = program.get<int>("--max_rejection");
-    
-    if (min_volume_per_atom > init_min_volume_per_atom) {
-        throw std::runtime_error(
-            "init_min_volume_per_atom should always be slightly larger than "
-            "min_volume_per_atom"
-        );
-    }
-    if (max_volume_per_atom < init_max_volume_per_atom) {
-        throw std::runtime_error(
-            "init_max_volume_per_atom should always be slightly smaller than "
-            "max_volume_per_atom"
-        );
-    }
 
-
-    if (
-        potential_model != "Toy" && (
-            (toy_atom_ncalls != 0) | (toy_volume_ncalls !=0)
-        )
-    ) {
-        throw std::runtime_error("Toy moves are only allowed for potential_model=Toy!");
-    }
-
-    if (
-        potential_model == "Toy" && (
-            (sweep_ncalls != 0) | (volume_ncalls !=0) | (stretch_ncalls !=0) | (shear_ncalls !=0) 
-        )
-    ) {
-        throw std::runtime_error("Standard 3D moves are not allowed for potential_model=Toy!");
-    }
-    
-
-    // Initialize NestedSampler with parsed arguments
     try {
-        
-        shared_ptr<InteractionModelBase> interaction_model;
-        if (potential_model == "Jagla") {
-            interaction_model = make_shared<JaglaModel>(
-                program.get<double>("--jagla_sigma"),
-                program.get<double>("--jagla_d_a"),
-                program.get<double>("--jagla_w_a"),
-                program.get<double>("--jagla_w_r"),
-                program.get<double>("--jagla_cutoff")
-            );
-        } else if (potential_model == "LJ") {
-            interaction_model = make_shared<LennardJonesModel>(
-                program.get<double>("--lj_epsilon"),
-                program.get<double>("--lj_sigma"),
-                program.get<double>("--lj_cutoff"),
-                program.get<std::string>("--lj_cutoff_type")
-            );
-        } else if (potential_model == "LAMMPS") {
-            interaction_model = make_shared<LennardJonesModelLAMMPS>(
-                program.get<double>("--lj_epsilon"),
-                program.get<double>("--lj_sigma"),
-                program.get<double>("--lj_cutoff")
-            );
-        } else if (potential_model == "Toy") {
-            interaction_model = make_shared<ToyModel>(
-                program.get<double>("--toy_cutoff"),
-                parse_pressures(program.get<std::string>("--toy_params"))
-            );
-        } else {
-            throw runtime_error("Unknown potential_model!");
-        }
-
+        auto interaction_model = make_shared<ToyModel>(
+            program.get<double>("--toy_cutoff"),
+            parse_pressures_local(program.get<std::string>("--toy_params"))
+        );
 
         RejectionReplicaNestedSamplerMPI sampler(
             debug,
@@ -194,51 +188,16 @@ int main(int argc, char* argv[]) {
 
             interaction_model,
 
-            walklength,
             pressures,
-            step_adjust_factor,
-            n_samples_per_move_type,
             min_volume_per_atom,
             max_volume_per_atom,
             n_walkers,
-            n_atoms,
             n_parallel,
-            init_min_distance,
             init_min_volume_per_atom,
             init_max_volume_per_atom,
-            init_mode,
-            cell_min_aspect_ratio,
 
-            sweep_ncalls,
-            sweep_step_size,
-            sweep_step_size_max,
-            sweep_min_rate,
-            sweep_max_rate,
-            
-            volume_ncalls,
-            volume_step_size,
-            volume_step_size_max,
-            volume_min_rate,
-            volume_max_rate,
             volume_flat_V_prior,
 
-            stretch_ncalls,
-            stretch_step_size,
-            stretch_step_size_max,
-            stretch_min_rate,
-            stretch_max_rate,
-
-            shear_ncalls,
-            shear_step_size,
-            shear_step_size_max,
-            shear_min_rate,
-            shear_max_rate,
-
-            toy_atom_ncalls,
-            toy_volume_ncalls,
-
-            adjust_stepsize_interval,
-            monitor_accrates_interval,
             traj_interval,
             snapshot_interval,
             append_walkers,
@@ -247,7 +206,6 @@ int main(int argc, char* argv[]) {
             swap_pool_size,
             swap_interval,
 
-            potential_model,
             max_rejection
         );
 
@@ -256,20 +214,18 @@ int main(int argc, char* argv[]) {
     } catch (const std::exception& e) {
 
         if (mpi_rank == 0) {
-            std::cerr << "Error running NestedSampler: " << e.what() << std::endl;
+            std::cerr << "Error running RejectionNestedSampler: " << e.what() << std::endl;
             std::cerr.flush();
         }
-        MPI_Barrier(MPI_COMM_WORLD); // assert that Error msg can be printed on rank 0
+        MPI_Barrier(MPI_COMM_WORLD);
         MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
     if (mpi_rank == 0) {
-        std::cout << "Nested sampling completed successfully!" << std::endl;
+        std::cout << "Rejection nested sampling completed successfully!" << std::endl;
     }
 
     // Finalize MPI
     MPI_Finalize();
     return 0;
 }
-
-

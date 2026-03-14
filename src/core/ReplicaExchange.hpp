@@ -30,7 +30,7 @@ void printSinglePhase(
     int num_replicas, 
     int width, 
     int labelwidth,
-    shared_ptr<Logger> out
+    std::shared_ptr<Logger> out
 ) {
     // Initialize a vector of strings to store walker swaps, aligned with replica indices
     std::vector<std::string> swap_strings(num_replicas * 2, "");
@@ -62,7 +62,7 @@ void printSinglePhase(
 class ReplicaExchange {
 
 public:
-    shared_ptr<Logger> out;
+    std::shared_ptr<Logger> out;
     int num_replicas_;
     int n_subset_;
     int num_cycles_;
@@ -75,8 +75,8 @@ public:
     std::vector<std::vector<std::vector<int>>> swap_attempt_stats_;   // Track number of successful swaps
 
     ReplicaExchange(
-        shared_ptr<Logger> out,
-        int num_replicas, 
+        std::shared_ptr<Logger> out,
+        int num_replicas,
         int n_subset, 
         int num_cycles, 
         std::shared_ptr<RNG> rng, 
@@ -194,10 +194,10 @@ public:
     // this is how I currently also print the acc rates in JAXNEST
     void printAcceptanceRates_compact() const {
         *out << "Replica Exchange Acceptance Rates (in %):\n";
-        for (size_t i = 0; i < swap_attempts_.size(); ++i) {
+        for (std::size_t i = 0; i < swap_attempts_.size(); ++i) {
             int attempts = 0;
             int accepts = 0;
-            for (size_t j = 0; j < swap_attempts_.size(); ++j) {
+            for (std::size_t j = 0; j < swap_attempts_.size(); ++j) {
                 attempts += swap_attempts_[i][j];
                 accepts += swap_acceptances_[i][j];
             }
@@ -211,14 +211,14 @@ public:
     void printAcceptanceRates_pretty() const {
         *out << "Replica Exchange Acceptance Rates (in %):\n";
         *out << "   "; // initial spacing for column headers
-        for (size_t j = 0; j < swap_attempts_.size(); ++j) {
+        for (std::size_t j = 0; j < swap_attempts_.size(); ++j) {
             *out << std::setw(8) << j;
         }
         *out << "\n";
 
-        for (size_t i = 0; i < swap_attempts_.size(); ++i) {
+        for (std::size_t i = 0; i < swap_attempts_.size(); ++i) {
             *out << std::setw(2) << i << ": "; // row header for replica
-            for (size_t j = 0; j < swap_attempts_[i].size(); ++j) {
+            for (std::size_t j = 0; j < swap_attempts_[i].size(); ++j) {
                 if (i == j || swap_attempts_[i][j] == 0) {
                     // Skip self-comparisons and empty swap slots
                     *out << std::setw(8) << "-";
